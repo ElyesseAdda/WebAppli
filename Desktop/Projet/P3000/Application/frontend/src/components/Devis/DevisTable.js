@@ -221,8 +221,9 @@ const DevisTable = ({
   const [clickedLigneDetailId, setClickedLigneDetailId] = useState(null);
   const [clickedLignePosition, setClickedLignePosition] = useState(null);
   
-  // État pour stocker les valeurs de prix en cours de saisie (par ID de ligne)
+  // État pour stocker les valeurs de prix et de quantité en cours de saisie (par ID de ligne)
   const [editingPrices, setEditingPrices] = useState({});
+  const [editingQuantities, setEditingQuantities] = useState({});
   const [isIconsAnimatingOut, setIsIconsAnimatingOut] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editContext, setEditContext] = useState(null);
@@ -1532,20 +1533,44 @@ const DevisTable = ({
                                                                                     <input
                                                                                       type="text"
                                                                                       inputMode="decimal"
-                                                                                      value={ligne.quantity || 0}
-                                                                                      onChange={(e) => {
-                                                                                        if (onLigneDetailQuantityChange) {
-                                                                                          let value = e.target.value;
-                                                                                          // Remplacer la virgule par un point
-                                                                                          value = value.replace(',', '.');
-                                                                                          // Valider le format et empêcher les valeurs négatives
-                                                                                          if (value === '' || (/^\d*\.?\d*$/.test(value) && parseFloat(value) >= 0)) {
-                                                                                            // Trouver la partie_id depuis la sous-partie
-                                                                                            const sp = devisItems.find(item => item.type === 'sous_partie' && item.id === ligne.sous_partie_id);
-                                                                                            const partieId = sp?.partie_id;
-                                                                                            onLigneDetailQuantityChange(partieId, ligne.sous_partie_id, ligne.id, parseFloat(value) || 0);
-                                                                                          }
+                                                                                      value={editingQuantities[ligne.id] !== undefined
+                                                                                        ? editingQuantities[ligne.id]
+                                                                                        : (ligne.quantity ?? 0)}
+                                                                                      onFocus={() => {
+                                                                                        if (editingQuantities[ligne.id] === undefined) {
+                                                                                          setEditingQuantities(prev => ({
+                                                                                            ...prev,
+                                                                                            [ligne.id]: String(ligne.quantity ?? 0)
+                                                                                          }));
                                                                                         }
+                                                                                      }}
+                                                                                      onChange={(e) => {
+                                                                                        let value = e.target.value.replace(/,/g, '.');
+                                                                                        if (!(value === '' || /^\d*\.?\d*$/.test(value))) return;
+                                                                                        setEditingQuantities(prev => ({ ...prev, [ligne.id]: value }));
+                                                                                        if (!onLigneDetailQuantityChange || value === '' || value === '.') return;
+                                                                                        const parsedValue = parseFloat(value);
+                                                                                        if (Number.isNaN(parsedValue)) return;
+                                                                                        const sp = devisItems.find(item => item.type === 'sous_partie' && item.id === ligne.sous_partie_id);
+                                                                                        onLigneDetailQuantityChange(sp?.partie_id, ligne.sous_partie_id, ligne.id, parsedValue);
+                                                                                      }}
+                                                                                      onBlur={() => {
+                                                                                        const raw = editingQuantities[ligne.id];
+                                                                                        if (raw !== undefined && onLigneDetailQuantityChange) {
+                                                                                          const parsedValue = parseFloat(String(raw).replace(/,/g, '.'));
+                                                                                          const sp = devisItems.find(item => item.type === 'sous_partie' && item.id === ligne.sous_partie_id);
+                                                                                          onLigneDetailQuantityChange(
+                                                                                            sp?.partie_id,
+                                                                                            ligne.sous_partie_id,
+                                                                                            ligne.id,
+                                                                                            Number.isNaN(parsedValue) ? 0 : parsedValue
+                                                                                          );
+                                                                                        }
+                                                                                        setEditingQuantities(prev => {
+                                                                                          const next = { ...prev };
+                                                                                          delete next[ligne.id];
+                                                                                          return next;
+                                                                                        });
                                                                                       }}
                                                                                       style={{
                                                                                         width: '100%',
