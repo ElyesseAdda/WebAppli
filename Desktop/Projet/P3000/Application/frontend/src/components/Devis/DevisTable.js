@@ -5,6 +5,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import { FiX } from 'react-icons/fi';
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 import PartieSearch from './PartieSearch';
+import CatalogVisibilityModal from './CatalogVisibilityModal';
 import SousPartieSearch from './SousPartieSearch';
 import LigneDetailSearch from './LigneDetailSearch';
 import LigneDetailEditModal from './LigneDetailEditModal';
@@ -243,6 +244,7 @@ const DevisTable = ({
   
   // État pour le modal de création de ligne spéciale
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showCatalogModal, setShowCatalogModal] = useState(false);
 
   // ✅ Zones de placement : actives si ligne en attente ET (pas récurrente OU en mode déplacement)
   // - Nouvelle ligne récurrente (pas encore placée) → zones désactivées, utiliser la zone en bas
@@ -772,6 +774,24 @@ const DevisTable = ({
                       isLoadingParties={isLoadingParties}
                     />
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowCatalogModal(true)}
+                    style={{
+                      marginLeft: '16px',
+                      background: 'white',
+                      color: '#1b78bc',
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '7px 12px',
+                      fontWeight: 700,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    Masquer des lignes
+                  </button>
                   <div style={{
                     fontSize: '18px',
                     fontWeight: 'bold',
@@ -2052,6 +2072,11 @@ const DevisTable = ({
           </tbody>
         </table>
       </div>
+
+      <CatalogVisibilityModal
+        isOpen={showCatalogModal}
+        onClose={() => setShowCatalogModal(false)}
+      />
 
       {/* Modal d'édition des lignes détails */}
       {isEditOpen && editContext && (
