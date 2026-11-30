@@ -1,0 +1,52 @@
+{% widthratio tva_mention_rate 1 100 as tva_mention_centiemes %}
+{% if tva_mention_centiemes == "1000" %}
+<style>
+  .mention-tva10 {
+    margin: 12px 0 8px;
+    padding: 7px 10px 8px;
+    border: 1px solid #9a9a9a;
+    border-left: 3px solid #222;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .mention-tva10-title {
+    margin: 0 0 3px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #222;
+  }
+  .mention-tva10-text {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.35;
+    font-weight: 500;
+    color: #1a1a1a;
+    text-align: justify;
+  }
+  .mention-tva10-nom {
+    font-weight: 700;
+    padding: 0 3px;
+    border-bottom: 1px solid #222;
+  }
+  .mention-tva10-blank {
+    display: inline-block;
+    width: 150px;
+    border-bottom: 1px solid #222;
+    transform: translateY(-1px);
+  }
+  .mention-tva10-hint {
+    font-size: 9px;
+    color: #444;
+  }
+</style>
+<div class="mention-tva10">
+  <p class="mention-tva10-title">TVA 10 % — locaux d'habitation de plus de deux ans</p>
+  {% if tva_mention_document == "devis" %}
+  <p class="mention-tva10-text">Je soussigné(e) {% spaceless %}{% if devis.contact_societe.nom %}<span class="mention-tva10-nom">{{ devis.contact_societe.prenom }}{% if devis.contact_societe.prenom %} {% endif %}{{ devis.contact_societe.nom }}</span>{% elif client.name or client.surname %}<span class="mention-tva10-nom">{{ client.name }}{% if client.name and client.surname %} {% endif %}{{ client.surname }}</span>{% else %}<span class="mention-tva10-blank"></span> <span class="mention-tva10-hint">&nbsp;(nom, prénom)</span>{% endif %}{% endspaceless %} certifie, en qualité de preneur de la prestation, que les travaux réalisés concernent des locaux à usage d'habitation achevés depuis plus de deux ans et qu'ils n'auront pas pour effet, sur une période de deux ans au plus, de concourir à la production d'un immeuble neuf au sens du 2° du 2 du I de l'article 257 du CGI, ni d'entraîner une augmentation de la surface de plancher des locaux existants supérieure à 10 %.</p>
+  {% else %}
+  <p class="mention-tva10-text">Par le règlement de la présente facture, le client certifie, en qualité de preneur de la prestation, que les travaux réalisés concernent des locaux à usage d'habitation achevés depuis plus de deux ans et qu'ils n'ont pas eu pour effet, sur une période de deux ans au plus, de concourir à la production d'un immeuble neuf au sens du 2° du 2 du I de l'article 257 du CGI, ni d'entraîner une augmentation de la surface de plancher des locaux existants supérieure à 10 %.</p>
+  {% endif %}
+</div>
+{% endif %}
