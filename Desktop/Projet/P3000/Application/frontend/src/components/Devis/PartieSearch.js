@@ -23,6 +23,7 @@ const fold = (value) =>
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
 
 const isActive = (item) => item && item.is_deleted !== true;
+const isHiddenFromSearch = (item) => item?.masque_recherche === true;
 
 const toSelectOptions = (parties) => (parties || []).map(partie => ({
   value: partie.id,
@@ -67,33 +68,37 @@ const buildCatalog = (partieOptions) => {
     if (!titre) return;
 
     const typeLabel = partie.type || partie.type_activite || '';
-    entries.push({
-      value: `partie:${partieId}`,
-      kind: 'partie',
-      label: titre,
-      folded: fold(titre),
-      context: typeLabel,
-      partieId,
-      partie
-    });
+    if (!isHiddenFromSearch(partie)) {
+      entries.push({
+        value: `partie:${partieId}`,
+        kind: 'partie',
+        label: titre,
+        folded: fold(titre),
+        context: typeLabel,
+        partieId,
+        partie
+      });
+    }
 
     (partie.sous_parties || []).forEach(sousPartie => {
       if (!isActive(sousPartie)) return;
       const sousPartieLabel = (sousPartie.description || '').trim() || 'Lignes directes';
-      entries.push({
-        value: `sous_partie:${sousPartie.id}`,
-        kind: 'sous_partie',
-        label: sousPartieLabel,
-        folded: fold(sousPartieLabel),
-        context: `dans ${titre}`,
-        partieId,
-        partie,
-        sousPartieId: sousPartie.id,
-        sousPartie
-      });
+      if (!isHiddenFromSearch(sousPartie)) {
+        entries.push({
+          value: `sous_partie:${sousPartie.id}`,
+          kind: 'sous_partie',
+          label: sousPartieLabel,
+          folded: fold(sousPartieLabel),
+          context: `dans ${titre}`,
+          partieId,
+          partie,
+          sousPartieId: sousPartie.id,
+          sousPartie
+        });
+      }
 
       (sousPartie.lignes_details || []).forEach(ligne => {
-        if (!isActive(ligne)) return;
+        if (!isActive(ligne) || isHiddenFromSearch(ligne)) return;
         const ligneLabel = (ligne.description || '').trim();
         if (!ligneLabel) return;
         const unite = (ligne.unite || '').trim();
@@ -164,6 +169,57 @@ const PartieSearch = ({
       if (seq === loadSeq.current) setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    const onMasqueChange = (event) => {
+      const { kind, id, masque } = event.detail || {};
+      if (id == null || !kind) return;
+      setOptions(prev => prev.map(option => {
+        const partie = option?.data;
+        if (!partie || partie.isCreateOption) return option;
+        if (kind === 'partie') {
+          if (!sameId(partie.id, id)) return option;
+          const sousParties = (partie.sous_parties || []).map(sousPartie => ({
+            ...sousPartie,
+            masque_recherche: masque,
+            lignes_details: (sousPartie.lignes_details || []).map(ligne => ({
+              ...ligne,
+              masque_recherche: masque
+            }))
+          }));
+          return { ...option, data: { ...partie, masque_recherche: masque, sous_parties: sousParties } };
+        }
+        let changed = false;
+        const sousParties = (partie.sous_parties || []).map(sousPartie => {
+          if (kind === 'sous_partie' && sameId(sousPartie.id, id)) {
+            changed = true;
+            return {
+              ...sousPartie,
+              masque_recherche: masque,
+              lignes_details: (sousPartie.lignes_details || []).map(ligne => ({
+                ...ligne,
+                masque_recherche: masque
+              }))
+            };
+          }
+          if (kind !== 'ligne_detail') return sousPartie;
+          let ligneChanged = false;
+          const lignes = (sousPartie.lignes_details || []).map(ligne => {
+            if (!sameId(ligne.id, id)) return ligne;
+            ligneChanged = true;
+            return { ...ligne, masque_recherche: masque };
+          });
+          if (!ligneChanged) return sousPartie;
+          changed = true;
+          return { ...sousPartie, lignes_details: lignes };
+        });
+        if (!changed) return option;
+        return { ...option, data: { ...partie, sous_parties: sousParties } };
+      }));
+    };
+    window.addEventListener('catalogue-masque-change', onMasqueChange);
+    return () => window.removeEventListener('catalogue-masque-change', onMasqueChange);
+  }, []);
 
   const catalog = useMemo(() => buildCatalog(options), [options]);
 

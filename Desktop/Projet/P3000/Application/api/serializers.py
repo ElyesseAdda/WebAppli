@@ -659,7 +659,8 @@ class LigneDetailSerializer(serializers.ModelSerializer):
             'marge',
             'prix',
             'sous_partie',
-            'is_deleted'
+            'is_deleted',
+            'masque_recherche'
         ]
 
     def validate(self, data):

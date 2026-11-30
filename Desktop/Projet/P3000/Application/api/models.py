@@ -1856,6 +1856,10 @@ class LigneDetail(models.Model):
     marge = models.DecimalField(max_digits=8, decimal_places=2, default=0)  # en pourcentage, illimité
     prix = models.DecimalField(max_digits=10, decimal_places=2)
     is_deleted = models.BooleanField(default=False, null=True, blank=True)
+    masque_recherche = models.BooleanField(
+        default=False,
+        help_text="Masquée dans la recherche du devis. La ligne reste en base pour les devis existants."
+    )
     
     # NOUVEAUX CHAMPS - Système unifié avec index_global
     index_global = models.IntegerField(
@@ -2217,6 +2221,10 @@ class Partie(models.Model):
     titre = models.CharField(max_length=600, null=False, blank=False)
     type = models.CharField(max_length=50, default='PEINTURE', help_text="Domaine d'activité de la partie (chaîne libre)")
     is_deleted = models.BooleanField(default=False, null=True, blank=True)
+    masque_recherche = models.BooleanField(
+        default=False,
+        help_text="Masquée dans la recherche du devis. La partie reste en base pour les devis existants."
+    )
     
     # NOUVEAUX CHAMPS - Système unifié avec index_global
     index_global = models.IntegerField(
@@ -2257,6 +2265,10 @@ class SousPartie(models.Model):
     partie = models.ForeignKey(Partie, related_name='sous_parties', on_delete=models.CASCADE)
     description = models.CharField(max_length=600, null=True, blank=True)
     is_deleted = models.BooleanField(default=False, null=True, blank=True)
+    masque_recherche = models.BooleanField(
+        default=False,
+        help_text="Masquée dans la recherche du devis. La sous-partie reste en base pour les devis existants."
+    )
     
     # NOUVEAUX CHAMPS - Système unifié avec index_global
     index_global = models.IntegerField(
