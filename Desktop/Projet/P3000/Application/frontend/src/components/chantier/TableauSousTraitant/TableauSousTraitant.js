@@ -30,6 +30,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@mui/material";
+import IsolatedModalRoot, { bindModalSession } from "../IsolatedModalRoot";
 import FactureModal from "./FactureModal";
 import DatePaiementModal from "./DatePaiementModal";
 import DateEnvoiModal from "./DateEnvoiModal";
@@ -65,41 +66,17 @@ const TableauSousTraitant = () => {
   const [recapSort, setRecapSort] = useState("montant");
   const [recapSortDir, setRecapSortDir] = useState("desc");
   
-  // État pour le modal de facture
-  const [factureModalOpen, setFactureModalOpen] = useState(false);
-  const [currentFacture, setCurrentFacture] = useState(null); // {mois, sous_traitant, chantierId, factureIndex}
-  const [factureModalData, setFactureModalData] = useState({ numero: "", montant: "" });
-  
-  // État pour le modal de date de paiement
-  const [datePaiementModalOpen, setDatePaiementModalOpen] = useState(false);
-  const [currentPaiement, setCurrentPaiement] = useState(null); // {mois, sous_traitant, chantierId, montantPaye, datePaiement}
-  
-  // État pour le modal de date d'envoi
-  const [dateEnvoiModalOpen, setDateEnvoiModalOpen] = useState(false);
-  const [currentEnvoi, setCurrentEnvoi] = useState(null); // {mois, sous_traitant, chantierId, dateEnvoi}
-  
-  // État pour le modal de confirmation de remplissage automatique
-  const [confirmFillModalOpen, setConfirmFillModalOpen] = useState(false);
-  const [pendingFillAction, setPendingFillAction] = useState(null); // {mois, sous_traitant}
-  const [fillModalFactures, setFillModalFactures] = useState([{ numero: "", montant: "" }]);
-  
-  // État pour le modal de date de paiement de facture
-  const [datePaiementFactureModalOpen, setDatePaiementFactureModalOpen] = useState(false);
-  const [currentFacturePaiement, setCurrentFacturePaiement] = useState(null); // {mois, sous_traitant, chantierId, factureIndex}
-  
-  // État pour le modal d'ajustement agent journalier
-  const [ajustementModalOpen, setAjustementModalOpen] = useState(false);
-  const [currentAjustement, setCurrentAjustement] = useState(null); // {agent_id, mois, annee, sous_traitant, a_payer_labor_cost, ajustement_montant, ajustement_description, chantiersDetails}
-  const [ajustementFormData, setAjustementFormData] = useState({ montant: "", description: "" });
+  // Les modals vivent dans IsolatedModalRoot : les ouvrir ne re-rend pas le tableau.
+  const modalRootRef = useRef(null);
+  const openTableauModal = (session) => modalRootRef.current?.open(session);
+  const closeTableauModal = () => modalRootRef.current?.close();
   const [savingAjustement, setSavingAjustement] = useState(false);
 
   // Lignes masquées (hors totaux / dashboard)
   const [lignesMasquees, setLignesMasquees] = useState([]);
-  const [lignesMasqueesModalOpen, setLignesMasqueesModalOpen] = useState(false);
   const [loadingMasquees, setLoadingMasquees] = useState(false);
   const [hidingLigne, setHidingLigne] = useState(false);
   const [agenceIndex, setAgenceIndex] = useState({ chantierIds: new Set(), names: new Set(["agence"]) });
-  const [decoupageModal, setDecoupageModal] = useState(null);
   
   // Timer pour la sauvegarde automatique
   const saveTimerRef = useRef(null);
@@ -225,9 +202,11 @@ const TableauSousTraitant = () => {
     }
   };
 
-  const handleOpenLignesMasqueesModal = async () => {
-    setLignesMasqueesModalOpen(true);
-    await fetchLignesMasquees();
+  const handleOpenLignesMasqueesModal = () => {
+    openTableauModal({ type: "masquees" });
+    setTimeout(() => {
+      fetchLignesMasquees();
+    }, 0);
   };
 
   const handleMasquerLigne = async (item) => {
@@ -422,20 +401,23 @@ const TableauSousTraitant = () => {
       ? editedValuesPaye[key]
       : (currentData?.paye ?? 0);
     
-    setCurrentPaiement({
-      mois,
-      sous_traitant,
-      chantierId,
-      montantPaye: montantPayeActuel,
-      datePaiement: currentData?.date_paiement || null,
-      sourceType: currentData?.source_type || null,
-      agencyExpenseId: currentData?.agency_expense_id || null
+    openTableauModal({
+      type: "datePaiement",
+      currentPaiement: {
+        mois,
+        sous_traitant,
+        chantierId,
+        montantPaye: montantPayeActuel,
+        datePaiement: currentData?.date_paiement || null,
+        sourceType: currentData?.source_type || null,
+        agencyExpenseId: currentData?.agency_expense_id || null,
+      },
     });
-    setDatePaiementModalOpen(true);
   };
   
   // Gérer la sauvegarde depuis le modal de date de paiement (MONTANT PAYÉ)
   const handleSaveDatePaiement = async (montantPaye, datePaiement) => {
+    const currentPaiement = modalRootRef.current?.getSession()?.currentPaiement;
     if (!currentPaiement) {
       return;
     }
@@ -523,8 +505,7 @@ const TableauSousTraitant = () => {
       setError("Erreur lors de la sauvegarde du montant payé");
     } finally {
       setSaving(false);
-      setDatePaiementModalOpen(false);
-      setCurrentPaiement(null);
+      closeTableauModal();
     }
   };
   
@@ -536,21 +517,24 @@ const TableauSousTraitant = () => {
       d.chantier_id === chantierId
     );
     
-    setCurrentPaiement({
-      mois,
-      sous_traitant,
-      chantierId,
-      montantPaye: currentData?.a_payer || 0, // Le montant à payer actuel
-      datePaiement: null, // Pas de date pour ce modal
-      sourceType: currentData?.source_type || null,
-      agencyExpenseId: currentData?.agency_expense_id || null,
-      isMontantAPayer: true // Flag pour différencier ce modal
+    openTableauModal({
+      type: "datePaiement",
+      currentPaiement: {
+        mois,
+        sous_traitant,
+        chantierId,
+        montantPaye: currentData?.a_payer || 0,
+        datePaiement: null,
+        sourceType: currentData?.source_type || null,
+        agencyExpenseId: currentData?.agency_expense_id || null,
+        isMontantAPayer: true,
+      },
     });
-    setDatePaiementModalOpen(true);
   };
   
   // Gérer la sauvegarde du MONTANT À PAYER pour AgencyExpenseMonth
   const handleSaveMontantAPayer = async (montantAPayer) => {
+    const currentPaiement = modalRootRef.current?.getSession()?.currentPaiement;
     if (currentPaiement && currentPaiement.agencyExpenseId) {
       const { mois, sous_traitant, chantierId, agencyExpenseId } = currentPaiement;
       
@@ -592,8 +576,7 @@ const TableauSousTraitant = () => {
         setSaving(false);
       }
     }
-    setDatePaiementModalOpen(false);
-    setCurrentPaiement(null);
+    closeTableauModal();
   };
   
   // Ouvrir le modal pour saisir/modifier la date d'envoi
@@ -614,17 +597,20 @@ const TableauSousTraitant = () => {
         : null
     );
     
-    setCurrentEnvoi({
-      mois,
-      sous_traitant,
-      chantierId,
-      dateEnvoi: resolvedCurrentData?.date_envoi || null
+    openTableauModal({
+      type: "dateEnvoi",
+      currentEnvoi: {
+        mois,
+        sous_traitant,
+        chantierId,
+        dateEnvoi: resolvedCurrentData?.date_envoi || null,
+      },
     });
-    setDateEnvoiModalOpen(true);
   };
   
   // Gérer la sauvegarde depuis le modal de date d'envoi
   const handleSaveDateEnvoi = async (dateEnvoi) => {
+    const currentEnvoi = modalRootRef.current?.getSession()?.currentEnvoi;
     if (currentEnvoi) {
       const { mois, sous_traitant, chantierId } = currentEnvoi;
       const [moisNum, annee2digits] = mois.split("/").map(Number);
@@ -742,8 +728,7 @@ const TableauSousTraitant = () => {
         setSaving(false);
       }
     }
-    setDateEnvoiModalOpen(false);
-    setCurrentEnvoi(null);
+    closeTableauModal();
   };
 
   // Ouvrir le modal de confirmation avant de remplir toutes les lignes
@@ -759,21 +744,25 @@ const TableauSousTraitant = () => {
     }
 
     // Facture optionnelle : champs vides par défaut (pas obligatoire)
-    setPendingFillAction({ mois, sous_traitant });
-    setFillModalFactures([{ numero: "", montant: "" }]);
-    setConfirmFillModalOpen(true);
+    openTableauModal({
+      type: "confirmFill",
+      pendingFillAction: { mois, sous_traitant },
+      fillModalFactures: [{ numero: "", montant: "" }],
+    });
   };
 
   // Exécuter réellement le remplissage après confirmation
   const executeFillAllSousTraitantMois = async () => {
+    const fillSession = modalRootRef.current?.getSession();
+    const pendingFillAction = fillSession?.pendingFillAction;
+    const fillModalFactures = fillSession?.fillModalFactures || [];
     if (!pendingFillAction) {
       return;
     }
 
     const { mois, sous_traitant } = pendingFillAction;
     
-    // Fermer le modal
-    setConfirmFillModalOpen(false);
+    closeTableauModal();
     
     // Trouver toutes les lignes correspondant à ce mois et ce sous-traitant
     const lignesSousTraitant = data.filter(d => 
@@ -782,8 +771,6 @@ const TableauSousTraitant = () => {
     );
 
     if (lignesSousTraitant.length === 0) {
-      setPendingFillAction(null);
-      setFillModalFactures([{ numero: "", montant: "" }]);
       return;
     }
 
@@ -1030,8 +1017,6 @@ const TableauSousTraitant = () => {
       console.error(err);
     } finally {
       setSaving(false);
-      setPendingFillAction(null);
-      setFillModalFactures([{ numero: "", montant: "" }]);
     }
   };
 
@@ -1064,27 +1049,29 @@ const TableauSousTraitant = () => {
           ? editedFactures[key]
           : (currentData?.factures || []));
     
-    if (factureIndex !== null && factureIndex < factures.length && factures[factureIndex]) {
-      // Mode édition
-      const facture = factures[factureIndex];
-      setFactureModalData({
-        numero: facture.numero_facture || "",
-        montant: facture.montant_facture || 0
-      });
-      setCurrentFacture({ mois, sous_traitant, chantierId, factureIndex });
-    } else {
-      // Mode ajout
-      setFactureModalData({ numero: "", montant: "" });
-      setCurrentFacture({ mois, sous_traitant, chantierId, factureIndex: null });
-    }
-    setFactureModalOpen(true);
+    const facture = factureIndex !== null && factureIndex < factures.length && factures[factureIndex]
+      ? factures[factureIndex]
+      : null;
+
+    openTableauModal({
+      type: "facture",
+      factureData: facture
+        ? {
+            numero: facture.numero_facture || "",
+            montant: facture.montant_facture || 0,
+          }
+        : { numero: "", montant: "" },
+      currentFacture: {
+        mois,
+        sous_traitant,
+        chantierId,
+        factureIndex: facture ? factureIndex : null,
+      },
+    });
   };
 
-  // Fermer le modal
   const handleCloseFactureModal = () => {
-    setFactureModalOpen(false);
-    setCurrentFacture(null);
-    setFactureModalData({ numero: "", montant: "" });
+    closeTableauModal();
   };
 
   // === HANDLERS POUR AJUSTEMENT AGENT JOURNALIER ===
@@ -1096,34 +1083,36 @@ const TableauSousTraitant = () => {
     const mois = parseInt(moisStr, 10);
     const annee = parseInt("20" + anneeStr, 10); // Convertir YY en 20YY
     
-    setCurrentAjustement({
-      agent_id: item.agent_id,
-      mois: mois,
-      annee: annee,
-      sous_traitant: item.sous_traitant,
-      a_payer_labor_cost: item.a_payer_labor_cost || item.a_payer,
-      ajustement_id: item.ajustement_id,
-      ajustement_montant: item.ajustement_montant || 0,
-      ajustement_description: item.ajustement_description || "",
-      chantiersDetails: item.chantiersDetails || [],
-      primes: item.primes || [],
-      total_primes: item.total_primes || 0,
+    openTableauModal({
+      type: "ajustement",
+      currentAjustement: {
+        agent_id: item.agent_id,
+        mois: mois,
+        annee: annee,
+        sous_traitant: item.sous_traitant,
+        a_payer_labor_cost: item.a_payer_labor_cost || item.a_payer,
+        ajustement_id: item.ajustement_id,
+        ajustement_montant: item.ajustement_montant || 0,
+        ajustement_description: item.ajustement_description || "",
+        chantiersDetails: item.chantiersDetails || [],
+        primes: item.primes || [],
+        total_primes: item.total_primes || 0,
+      },
+      ajustementFormData: {
+        montant: item.ajustement_montant || "",
+        description: item.ajustement_description || "",
+      },
     });
-    setAjustementFormData({
-      montant: item.ajustement_montant || "",
-      description: item.ajustement_description || ""
-    });
-    setAjustementModalOpen(true);
   };
   
-  // Fermer le modal d'ajustement
   const handleCloseAjustementModal = () => {
-    setAjustementModalOpen(false);
-    setCurrentAjustement(null);
-    setAjustementFormData({ montant: "", description: "" });
+    closeTableauModal();
   };
   
   const handleSaveAjustement = async () => {
+    const ajustementSession = modalRootRef.current?.getSession();
+    const currentAjustement = ajustementSession?.currentAjustement;
+    const ajustementFormData = ajustementSession?.ajustementFormData || { montant: "", description: "" };
     if (!currentAjustement || !currentAjustement.agent_id) {
       return;
     }
@@ -1160,6 +1149,7 @@ const TableauSousTraitant = () => {
   
   // Supprimer l'ajustement
   const handleDeleteAjustement = async () => {
+    const currentAjustement = modalRootRef.current?.getSession()?.currentAjustement;
     if (!currentAjustement || !currentAjustement.ajustement_id) {
       return;
     }
@@ -1186,6 +1176,9 @@ const TableauSousTraitant = () => {
 
   // Sauvegarder la facture depuis le modal
   const handleSaveFactureModal = async () => {
+    const factureSession = modalRootRef.current?.getSession();
+    const currentFacture = factureSession?.currentFacture;
+    const factureModalData = factureSession?.factureData || { numero: "", montant: "" };
     if (!currentFacture || !factureModalData.numero.trim()) {
       return;
     }
@@ -1480,8 +1473,10 @@ const TableauSousTraitant = () => {
     }
 
     // Ouvrir le modal pour saisir la date de paiement
-    setCurrentFacturePaiement({ mois, sous_traitant, chantierId, factureIndex });
-    setDatePaiementFactureModalOpen(true);
+    openTableauModal({
+      type: "datePaiementFacture",
+      currentFacturePaiement: { mois, sous_traitant, chantierId, factureIndex },
+    });
   };
 
   // Persister le montant payé sur le bon suivi (évite de créer un doublon avec un autre chantier_id)
@@ -1724,6 +1719,7 @@ const TableauSousTraitant = () => {
 
   // Sauvegarder la facture avec la date de paiement saisie
   const handleSaveFacturePaiement = async (datePaiementFacture) => {
+    const currentFacturePaiement = modalRootRef.current?.getSession()?.currentFacturePaiement;
     if (!currentFacturePaiement) {
       return;
     }
@@ -2182,8 +2178,7 @@ const TableauSousTraitant = () => {
     }
     
     // Fermer le modal
-    setDatePaiementFactureModalOpen(false);
-    setCurrentFacturePaiement(null);
+    closeTableauModal();
   };
 
   // Supprimer une facture (toujours en base, pas seulement en local)
@@ -2760,7 +2755,9 @@ const TableauSousTraitant = () => {
   const { organized, moisSorted } = organizedData;
 
   const openDecoupageSousTraitant = (title, entityNames, moisKeys, focusField, subtitle) => {
-    setDecoupageModal({
+    openTableauModal({
+      type: "decoupage",
+      decoupage: {
       title,
       subtitle: subtitle || (moisKeys?.length === 1 ? formatMoisKeyLabel(moisKeys[0]) : `Année ${selectedAnnee}`),
       items: entityNames
@@ -2768,6 +2765,7 @@ const TableauSousTraitant = () => {
         : collectAllItemsForMois(organized, moisKeys?.[0]),
       focusField,
       groupByChantier: !(moisKeys?.length === 1),
+      },
     });
   };
 
@@ -4067,16 +4065,18 @@ const TableauSousTraitant = () => {
                                         cursor: "pointer",
                                       }}
                                       onClick={() => {
-                                        setCurrentPaiement({
-                                          mois: row.mois,
-                                          sous_traitant: row.sous_traitant,
-                                          chantierId: item.chantier_id,
-                                          montantPaye: item.paye,
-                                          datePaiement: item.date_paiement,
-                                          sourceType: item.source_type || null,
-                                          agencyExpenseId: item.agency_expense_id || null
+                                        openTableauModal({
+                                          type: "datePaiement",
+                                          currentPaiement: {
+                                            mois: row.mois,
+                                            sous_traitant: row.sous_traitant,
+                                            chantierId: item.chantier_id,
+                                            montantPaye: item.paye,
+                                            datePaiement: item.date_paiement,
+                                            sourceType: item.source_type || null,
+                                            agencyExpenseId: item.agency_expense_id || null,
+                                          },
                                         });
-                                        setDatePaiementModalOpen(true);
                                       }}
                                     >
                                       {(() => {
@@ -4100,16 +4100,18 @@ const TableauSousTraitant = () => {
                                         cursor: "pointer",
                                       }}
                                       onClick={() => {
-                                        setCurrentPaiement({
-                                          mois: row.mois,
-                                          sous_traitant: row.sous_traitant,
-                                          chantierId: item.chantier_id,
-                                          montantPaye: item.paye,
-                                          datePaiement: null,
-                                          sourceType: item.source_type || null,
-                                          agencyExpenseId: item.agency_expense_id || null
+                                        openTableauModal({
+                                          type: "datePaiement",
+                                          currentPaiement: {
+                                            mois: row.mois,
+                                            sous_traitant: row.sous_traitant,
+                                            chantierId: item.chantier_id,
+                                            montantPaye: item.paye,
+                                            datePaiement: null,
+                                            sourceType: item.source_type || null,
+                                            agencyExpenseId: item.agency_expense_id || null,
+                                          },
                                         });
-                                        setDatePaiementModalOpen(true);
                                       }}
                                     >
                                       Non renseignée
@@ -4640,6 +4642,42 @@ const TableauSousTraitant = () => {
             </Box>
           )}
 
+          <IsolatedModalRoot ref={modalRootRef}>
+          {(session) => {
+            const {
+              factureModalOpen,
+              datePaiementModalOpen,
+              dateEnvoiModalOpen,
+              datePaiementFactureModalOpen,
+              confirmFillModalOpen,
+              ajustementModalOpen,
+              lignesMasqueesModalOpen,
+              decoupageModal,
+              currentFacture,
+              factureModalData,
+              currentPaiement,
+              currentEnvoi,
+              currentFacturePaiement,
+              pendingFillAction,
+              fillModalFactures,
+              currentAjustement,
+              ajustementFormData,
+              setFactureModalData,
+              setFillModalFactures,
+              setAjustementFormData,
+              setDatePaiementModalOpen,
+              setCurrentPaiement,
+              setDateEnvoiModalOpen,
+              setCurrentEnvoi,
+              setDatePaiementFactureModalOpen,
+              setCurrentFacturePaiement,
+              setConfirmFillModalOpen,
+              setPendingFillAction,
+              setLignesMasqueesModalOpen,
+              setDecoupageModal,
+            } = bindModalSession(session, modalRootRef);
+            return (
+            <>
           <DecoupageAgenceModal
             open={!!decoupageModal}
             onClose={() => setDecoupageModal(null)}
@@ -5089,6 +5127,10 @@ const TableauSousTraitant = () => {
               <Button onClick={() => setLignesMasqueesModalOpen(false)}>Fermer</Button>
             </DialogActions>
           </Dialog>
+            </>
+            );
+          }}
+          </IsolatedModalRoot>
 
           {saveSuccess && (
             <Alert severity="success" sx={{ mt: 2 }}>

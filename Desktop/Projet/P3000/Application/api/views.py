@@ -950,6 +950,31 @@ def check_nom_devis_existe(request):
     return JsonResponse({'error': 'Nom de devis non fourni'}, status=400)
 
 
+def _reponse_masque_recherche(view, request):
+    """Masque ou réaffiche un élément du catalogue sans passer par les validate() des serializers."""
+    masque = request.data.get('masque_recherche', None)
+    if not isinstance(masque, bool):
+        return Response(
+            {'detail': 'masque_recherche doit être un booléen.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    instance = view.get_object()
+    instance.masque_recherche = masque
+    instance.save(update_fields=['masque_recherche'])
+
+    # Une partie masque aussi ses sous-parties et leurs lignes.
+    # Une sous-partie masque aussi ses lignes de détail.
+    if isinstance(instance, Partie):
+        SousPartie.objects.filter(partie=instance).update(masque_recherche=masque)
+        LigneDetail.objects.filter(
+            Q(partie=instance) | Q(sous_partie__partie=instance)
+        ).update(masque_recherche=masque)
+    elif isinstance(instance, SousPartie):
+        LigneDetail.objects.filter(sous_partie=instance).update(masque_recherche=masque)
+
+    return Response({'id': instance.id, 'masque_recherche': instance.masque_recherche})
+
+
 class PartieViewSet(viewsets.ModelViewSet):
     queryset = Partie.objects.all()
     serializer_class = PartieSerializer
@@ -1051,6 +1076,11 @@ class PartieViewSet(viewsets.ModelViewSet):
         LigneDetail.objects.filter(partie=instance).update(is_deleted=True)
         
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'])
+    def visibilite(self, request, pk=None):
+        """Masque ou réaffiche la partie dans la recherche du devis."""
+        return _reponse_masque_recherche(self, request)
     
     @action(detail=False, methods=['get'])
     def domaines(self, request):
@@ -1079,7 +1109,10 @@ class PartieViewSet(viewsets.ModelViewSet):
         search_query = request.query_params.get('q', '').strip()
         
         # Base queryset - exclure les parties supprimées
-        queryset = Partie.objects.filter(Q(is_deleted=False) | Q(is_deleted__isnull=True))
+        queryset = Partie.objects.filter(
+            Q(is_deleted=False) | Q(is_deleted__isnull=True),
+            masque_recherche=False
+        )
         
         # Filtrer par recherche si fournie
         if search_query:
@@ -1164,6 +1197,11 @@ class SousPartieViewSet(viewsets.ModelViewSet):
         LigneDetail.objects.filter(sous_partie=instance).update(is_deleted=True)
         
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'])
+    def visibilite(self, request, pk=None):
+        """Masque ou réaffiche la sous-partie dans la recherche du devis."""
+        return _reponse_masque_recherche(self, request)
     
     @action(detail=False, methods=['get'])
     def all_including_deleted(self, request):
@@ -1183,7 +1221,10 @@ class SousPartieViewSet(viewsets.ModelViewSet):
         partie_id = request.query_params.get('partie', None)
         q = request.query_params.get('q', '').strip()
         
-        queryset = SousPartie.objects.filter(is_deleted=False).prefetch_related('lignes_details')
+        queryset = SousPartie.objects.filter(
+            is_deleted=False,
+            masque_recherche=False
+        ).prefetch_related('lignes_details')
         
         # Filtrer par partie si spécifiée (obligatoire)
         if partie_id:
@@ -1221,7 +1262,8 @@ class SousPartieViewSet(viewsets.ModelViewSet):
                     'sous_partie': ld.sous_partie_id,
                     'is_deleted': ld.is_deleted
                 }
-                for ld in sp.lignes_details.all() if not ld.is_deleted
+                for ld in sp.lignes_details.all()
+                if not ld.is_deleted and not ld.masque_recherche
             ]
             
             results.append({
@@ -1783,6 +1825,11 @@ class LigneDetailViewSet(viewsets.ModelViewSet):
         instance.is_deleted = True
         instance.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'])
+    def visibilite(self, request, pk=None):
+        """Masque ou réaffiche la ligne de détail dans la recherche du devis."""
+        return _reponse_masque_recherche(self, request)
     
     @action(detail=False, methods=['get'])
     def search(self, request):
@@ -1793,7 +1840,7 @@ class LigneDetailViewSet(viewsets.ModelViewSet):
         sous_partie_id = request.query_params.get('sous_partie', None)
         q = request.query_params.get('q', '').strip()
         
-        queryset = LigneDetail.objects.filter(is_deleted=False)
+        queryset = LigneDetail.objects.filter(is_deleted=False, masque_recherche=False)
         
         # Filtrer par sous-partie (obligatoire)
         if sous_partie_id:
