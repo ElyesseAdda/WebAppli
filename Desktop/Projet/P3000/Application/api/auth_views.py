@@ -457,6 +457,56 @@ def toggle_emetteur_active_view(request, emetteur_id):
     })
 
 
+@api_view(['PUT', 'PATCH'])
+@permission_classes([IsAuthenticated])
+def update_emetteur_view(request, emetteur_id):
+    """
+    Mettre à jour les informations d'un émetteur (superuser ou administrateur staff)
+    """
+    denied = _deny_if_not_app_admin(request)
+    if denied:
+        return denied
+
+    try:
+        emetteur = Emetteur.objects.get(id=emetteur_id)
+    except Emetteur.DoesNotExist:
+        return Response({'error': 'Émetteur introuvable'}, status=status.HTTP_404_NOT_FOUND)
+
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return Response({'error': 'Données JSON invalides'}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Validation des champs requis
+    required_fields = ['name', 'surname', 'email', 'phone_Number']
+    missing_fields = [field for field in required_fields if not str(data.get(field, '')).strip()]
+    if missing_fields:
+        return Response(
+            {'error': f"Champs requis manquants : {', '.join(missing_fields)}"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Mise à jour avec le serializer
+    serializer = EmetteurSerializer(emetteur, data={
+        'name': str(data.get('name', '')).strip(),
+        'surname': str(data.get('surname', '')).strip(),
+        'email': str(data.get('email', '')).strip(),
+        'phone_Number': str(data.get('phone_Number', '')).strip(),
+        'is_active': emetteur.is_active,  # Conserver le statut actuel
+    })
+
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    serializer.save()
+    
+    return Response({
+        'success': True,
+        'message': 'Émetteur mis à jour avec succès',
+        'emetteur': serializer.data
+    })
+
+
 @api_view(['GET', 'PUT'])
 @permission_classes([IsAuthenticated])
 def update_user_mobile_access_view(request, user_id):
