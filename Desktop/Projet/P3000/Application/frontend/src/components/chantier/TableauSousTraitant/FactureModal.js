@@ -52,10 +52,10 @@ const FactureModal = ({
                 onFactureDataChange({ ...factureData, montant: e.target.value })
               }
               inputProps={{
-                min: 0,
                 step: 0.01,
               }}
               fullWidth
+              helperText="Montant positif pour une facture, négatif pour un avoir"
             />
           </Box>
         </DialogContent>
