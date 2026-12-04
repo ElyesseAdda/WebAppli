@@ -1,5 +1,5 @@
 {% widthratio tva_mention_rate 1 100 as tva_mention_centiemes %}
-{% if tva_mention_centiemes == "1000" %}
+{% if tva_mention_centiemes == "1000" or tva_mention_centiemes == "0" %}
 <style>
   .mention-tva10 {
     margin: 12px 0 8px;
@@ -40,7 +40,16 @@
     font-size: 9px;
     color: #444;
   }
+  .mention-tva0-title {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: #222;
+  }
 </style>
+{% endif %}
+{% if tva_mention_centiemes == "1000" %}
 <div class="mention-tva10">
   <p class="mention-tva10-title">TVA 10 % — locaux d'habitation de plus de deux ans</p>
   {% if tva_mention_document == "devis" %}
@@ -48,5 +57,9 @@
   {% else %}
   <p class="mention-tva10-text">Par le règlement de la présente facture, le client certifie, en qualité de preneur de la prestation, que les travaux réalisés concernent des locaux à usage d'habitation achevés depuis plus de deux ans et qu'ils n'ont pas eu pour effet, sur une période de deux ans au plus, de concourir à la production d'un immeuble neuf au sens du 2° du 2 du I de l'article 257 du CGI, ni d'entraîner une augmentation de la surface de plancher des locaux existants supérieure à 10 %.</p>
   {% endif %}
+</div>
+{% elif tva_mention_centiemes == "0" %}
+<div class="mention-tva10">
+  <p class="mention-tva0-title">Autoliquidation de TVA - art 283-2 nonies du CGI</p>
 </div>
 {% endif %}
