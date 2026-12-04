@@ -47,6 +47,7 @@ import {
   PhoneAndroid as PhoneAndroidIcon,
   Visibility,
   VisibilityOff,
+  Edit as EditIcon,
 } from "@mui/icons-material";
 import { Navigate } from "react-router-dom";
 import axios from "../utils/axios";
@@ -76,8 +77,17 @@ const UsersManagement = () => {
   const [createLoading, setCreateLoading] = useState(false);
   const [createEmetteurLoading, setCreateEmetteurLoading] = useState(false);
   const [toggleEmetteurLoading, setToggleEmetteurLoading] = useState(false);
+  const [updateEmetteurLoading, setUpdateEmetteurLoading] = useState(false);
   const [showCreatePassword, setShowCreatePassword] = useState(false);
   const [showResetPassword, setShowResetPassword] = useState(false);
+  const [editEmetteurDialogOpen, setEditEmetteurDialogOpen] = useState(false);
+  const [editingEmetteur, setEditingEmetteur] = useState(null);
+  const [editEmetteurData, setEditEmetteurData] = useState({
+    name: "",
+    surname: "",
+    email: "",
+    phone_Number: "",
+  });
 
   const [mobileAccessDialogOpen, setMobileAccessDialogOpen] = useState(false);
   const [mobileAccessUser, setMobileAccessUser] = useState(null);
@@ -303,6 +313,62 @@ const UsersManagement = () => {
       setFeedback({ type: "error", message: errorMessage });
     } finally {
       setToggleEmetteurLoading(false);
+    }
+  };
+
+  const openEditEmetteurDialog = (emetteur) => {
+    setEditingEmetteur(emetteur);
+    setEditEmetteurData({
+      name: emetteur.name || "",
+      surname: emetteur.surname || "",
+      email: emetteur.email || "",
+      phone_Number: emetteur.phone_Number || "",
+    });
+    setEditEmetteurDialogOpen(true);
+  };
+
+  const closeEditEmetteurDialog = () => {
+    setEditEmetteurDialogOpen(false);
+    setEditingEmetteur(null);
+    setEditEmetteurData({
+      name: "",
+      surname: "",
+      email: "",
+      phone_Number: "",
+    });
+  };
+
+  const handleEditEmetteurField = (e) => {
+    const { name, value } = e.target;
+    setEditEmetteurData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleUpdateEmetteur = async () => {
+    if (!editingEmetteur) return;
+    
+    if (!editEmetteurData.name || !editEmetteurData.surname || 
+        !editEmetteurData.email || !editEmetteurData.phone_Number) {
+      setFeedback({ type: "error", message: "Tous les champs sont requis." });
+      return;
+    }
+
+    try {
+      setUpdateEmetteurLoading(true);
+      const response = await axios.put(`/auth/emetteurs/${editingEmetteur.id}/update/`, editEmetteurData);
+      setFeedback({
+        type: "success",
+        message: response.data?.message || "Émetteur mis à jour avec succès.",
+      });
+      closeEditEmetteurDialog();
+      await loadEmetteurs();
+    } catch (error) {
+      const errorMessage = error?.response?.data?.error || "Erreur lors de la mise à jour de l'émetteur.";
+      setFeedback({ type: "error", message: errorMessage });
+    } finally {
+      setUpdateEmetteurLoading(false);
     }
   };
 
@@ -728,19 +794,34 @@ const UsersManagement = () => {
                         )}
                       </TableCell>
                       <TableCell align="right">
-                        <Tooltip title={emetteur.is_active ? "Désactiver cet émetteur" : "Activer cet émetteur"}>
-                          <span>
-                            <IconButton
-                              size="small"
-                              color={emetteur.is_active ? "warning" : "success"}
-                              aria-label={emetteur.is_active ? "Désactiver" : "Activer"}
-                              onClick={() => handleToggleEmetteurActive(emetteur)}
-                              disabled={toggleEmetteurLoading}
-                            >
-                              {emetteur.is_active ? <PersonOffIcon fontSize="small" /> : <PersonAddIcon fontSize="small" />}
-                            </IconButton>
-                          </span>
-                        </Tooltip>
+                        <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                          <Tooltip title="Modifier les informations">
+                            <span>
+                              <IconButton
+                                size="small"
+                                color="primary"
+                                aria-label="Modifier"
+                                onClick={() => openEditEmetteurDialog(emetteur)}
+                                disabled={updateEmetteurLoading}
+                              >
+                                <EditIcon fontSize="small" />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                          <Tooltip title={emetteur.is_active ? "Désactiver cet émetteur" : "Activer cet émetteur"}>
+                            <span>
+                              <IconButton
+                                size="small"
+                                color={emetteur.is_active ? "warning" : "success"}
+                                aria-label={emetteur.is_active ? "Désactiver" : "Activer"}
+                                onClick={() => handleToggleEmetteurActive(emetteur)}
+                                disabled={toggleEmetteurLoading}
+                              >
+                                {emetteur.is_active ? <PersonOffIcon fontSize="small" /> : <PersonAddIcon fontSize="small" />}
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                        </Stack>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -898,6 +979,60 @@ const UsersManagement = () => {
           <Button onClick={closeResetPasswordDialog}>Annuler</Button>
           <Button variant="contained" onClick={handleResetPassword} disabled={actionLoading}>
             Valider
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={editEmetteurDialogOpen} onClose={closeEditEmetteurDialog} maxWidth="sm" fullWidth>
+        <DialogTitle>Modifier l'émetteur</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 2 }}>
+            Modifier les informations de <strong>{editingEmetteur ? `${editingEmetteur.name} ${editingEmetteur.surname}` : "—"}</strong>
+          </Typography>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" }, gap: 2, mt: 1 }}>
+            <TextField
+              label="Prénom"
+              name="name"
+              value={editEmetteurData.name}
+              onChange={handleEditEmetteurField}
+              required
+              size="small"
+              fullWidth
+            />
+            <TextField
+              label="Nom"
+              name="surname"
+              value={editEmetteurData.surname}
+              onChange={handleEditEmetteurField}
+              required
+              size="small"
+              fullWidth
+            />
+            <TextField
+              label="Email"
+              name="email"
+              type="email"
+              value={editEmetteurData.email}
+              onChange={handleEditEmetteurField}
+              required
+              size="small"
+              fullWidth
+            />
+            <TextField
+              label="Téléphone"
+              name="phone_Number"
+              value={editEmetteurData.phone_Number}
+              onChange={handleEditEmetteurField}
+              required
+              size="small"
+              fullWidth
+            />
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeEditEmetteurDialog}>Annuler</Button>
+          <Button variant="contained" onClick={handleUpdateEmetteur} disabled={updateEmetteurLoading}>
+            {updateEmetteurLoading ? "Mise à jour…" : "Enregistrer"}
           </Button>
         </DialogActions>
       </Dialog>
