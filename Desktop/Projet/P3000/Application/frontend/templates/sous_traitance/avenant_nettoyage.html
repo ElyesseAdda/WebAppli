@@ -27,7 +27,7 @@
         padding: 0;
       }
       .company {
-        border: 1px solid #000;
+        border: 1px solid #283747;
         padding: 15px;
         margin-bottom: 20px;
       }
@@ -39,13 +39,15 @@
         margin-bottom: 40px;
         margin-top: 100px;
         text-decoration: underline;
+        color: #283747;
+        text-decoration-color: #283747;
       }
       h2 {
         font-size: 14px;
         margin-bottom: 0px;
         font-weight: bold;
         color: white;
-        background-color: rgb(56, 117, 179);
+        background-color: #283747;
         padding: 5px 10px;
       }
       .table-concerned {
@@ -53,7 +55,7 @@
         margin-bottom: 0px;
         font-weight: bold;
         color: white;
-        background-color: rgb(56, 117, 179);
+        background-color: #283747;
         padding: 5px 10px;
       }
       .table-like-container {
@@ -67,7 +69,7 @@
       }
       .table-like-cell {
         padding: 4px 8px;
-        background-color: rgb(166, 190, 218);
+        background-color: #e6e8eb;
         color: #000;
         flex: 1;
       }
@@ -78,8 +80,8 @@
       .table-like-header {
         padding: 8px;
         text-align: left;
-        background-color: rgb(96, 146, 196);
-        color: #000;
+        background-color: #46acc2;
+        color: #283747;
       }
       /* Suppression des styles de tableau existants */
       table,
@@ -126,7 +128,7 @@
       .signature-case {
         width: 100%;
         height: 200px;
-        border: 1px solid black;
+        border: 1px solid #283747;
         padding: 20px;
         box-sizing: border-box;
         position: relative;
@@ -258,7 +260,7 @@
         sous-traitance, le ST a été accepté et ses conditions de paiement
         agréées par le maître d'ouvrage.
       </p>
-      <p style="font-weight: bold; color: black">
+      <p style="font-weight: bold; color: #283747">
         Il a été convenu ce qui suit :
       </p>
     </div>
@@ -274,7 +276,7 @@
         documents suivants :
       </p>
       <ul>
-        <li style="font-weight: bold; color: black">
+        <li style="font-weight: bold; color: #283747">
           {{ avenant.description }}
         </li>
       </ul>
@@ -288,7 +290,7 @@
       </p>
       <p>
         Le montant du présent avenant est arrêté à
-        <span style="font-weight: bold; color: black">
+        <span style="font-weight: bold; color: #283747">
           {{ avenant.montant|floatformat:2 }} € HT
         </span>
       </p>
@@ -298,17 +300,17 @@
         class="table-like-container"
         style="
           margin-top: 20px;
-          border: 1px solid black;
+          border: 1px solid #283747;
           max-width: 90%;
           margin-left: auto;
           margin-right: auto;
         "
       >
-        <div class="table-like-row" style="border-bottom: 1px solid black">
+        <div class="table-like-row" style="border-bottom: 1px solid #283747">
           <div
             class="table-like-cell label"
             style="
-              border-right: 1px solid black;
+              border-right: 1px solid #283747;
               padding: 8px;
               background-color: white;
             "
@@ -322,11 +324,11 @@
             Montant HT
           </div>
         </div>
-        <div class="table-like-row" style="border-bottom: 1px solid black">
+        <div class="table-like-row" style="border-bottom: 1px solid #283747">
           <div
             class="table-like-cell label"
             style="
-              border-right: 1px solid black;
+              border-right: 1px solid #283747;
               padding: 8px;
               background-color: white;
             "
@@ -341,11 +343,11 @@
           </div>
         </div>
         {% for a in avenants_precedents %}
-        <div class="table-like-row" style="border-bottom: 1px solid black">
+        <div class="table-like-row" style="border-bottom: 1px solid #283747">
           <div
             class="table-like-cell label"
             style="
-              border-right: 1px solid black;
+              border-right: 1px solid #283747;
               padding: 8px;
               background-color: white;
             "
@@ -360,11 +362,11 @@
           </div>
         </div>
         {% endfor %}
-        <div class="table-like-row" style="border-bottom: 1px solid black">
+        <div class="table-like-row" style="border-bottom: 1px solid #283747">
           <div
             class="table-like-cell label"
             style="
-              border-right: 1px solid black;
+              border-right: 1px solid #283747;
               padding: 8px;
               background-color: white;
             "
@@ -382,7 +384,7 @@
           <div
             class="table-like-cell label"
             style="
-              border-right: 1px solid black;
+              border-right: 1px solid #283747;
               padding: 8px;
               font-weight: bold;
               background-color: white;
@@ -445,29 +447,29 @@
         <p>
           Le client <br />
           La société
-          <span style="color: black; font-weight: bold"
+          <span style="color: #283747; font-weight: bold"
             >MJR SERVICES</span
           ><br />
           Représenté par
-          <span style="color: black; font-weight: bold">Adel MAJRI</span><br />
+          <span style="color: #283747; font-weight: bold">Adel MAJRI</span><br />
         </p>
       </div>
 
       <div class="signature-box">
         <p>
           Fait à Marseille, le
-          <span style="color: black; font-weight: bold"
+          <span style="color: #283747; font-weight: bold"
             >{{ avenant.date_creation|date:"d/m/Y" }}</span
           >
         </p>
         <p>
           Le prestataire<br />
           La société
-          <span style="color: black; font-weight: bold"
+          <span style="color: #283747; font-weight: bold"
             >{{ avenant.contrat.sous_traitant.entreprise }}</span
           ><br />
           Représenté par
-          <span style="color: black; font-weight: bold"
+          <span style="color: #283747; font-weight: bold"
             >{{ avenant.contrat.sous_traitant.representant }}</span
           ><br />
         </p>

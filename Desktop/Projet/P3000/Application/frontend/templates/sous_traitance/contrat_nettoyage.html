@@ -30,8 +30,8 @@
         margin-bottom: 20px;
         text-decoration: underline;
         margin-top: 100px;
-        color: red;
-        text-decoration-color: red;
+        color: #283747;
+        text-decoration-color: #283747;
         text-underline-offset: 3px;
       }
       .section {
@@ -40,27 +40,33 @@
       .section-title {
         font-weight: bold;
         margin-bottom: 20px;
-        font-size: 18px;
-        color: red;
+        font-size: 22px;
+        color: #283747;
+        background: none;
         text-decoration: underline;
+        text-decoration-color: #283747;
         text-underline-offset: 3px;
         text-align: center;
+        padding: 0;
       }
       .section-annexes {
         font-weight: bold;
         margin-bottom: 20px;
         margin-top: 600px;
         font-size: 18px;
-        color: red;
-        text-decoration: underline;
-        text-underline-offset: 3px;
+        color: #ffffff;
+        background-color: #283747;
+        text-decoration: none;
         text-align: center;
+        padding: 6px 10px;
       }
       .titre-article {
         font-weight: bold;
-        text-decoration: underline;
-        text-decoration-color: black;
+        text-decoration: none;
         font-size: 16px;
+        color: #ffffff;
+        background-color: #283747;
+        padding: 5px 10px;
       }
       .signature-section {
         margin-top: 10px;
@@ -82,12 +88,13 @@
       }
       th,
       td {
-        border: 1px solid black;
+        border: 1px solid #283747;
         padding: 8px;
         text-align: left;
       }
       th {
-        background-color: #f2f2f2;
+        background-color: #46acc2;
+        color: #283747;
       }
       .indented-line {
         margin-left: 40px;
@@ -109,6 +116,10 @@
         display: block;
       }
       @media print {
+        body {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
         @page {
           margin: 2cm;
         }
@@ -122,7 +133,7 @@
       .signature-case {
         width: 100%;
         height: 200px;
-        border: 1px solid black;
+        border: 1px solid #283747;
         padding: 20px;
         box-sizing: border-box;
         position: relative;
@@ -155,7 +166,7 @@
         <p>Entre les soussignés :</p>
         <p>
           La société
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >MJR SERVICES</span
           >, au capital de 5 000,00€, dont le siège social est situé au 131,
           Boulevard de la Savine, Résidence TERRA NOVA - Bâtiment B, 13015 – Marseille,
@@ -166,29 +177,29 @@
         <p>d'une part,</p>
         <p>
           Et la société
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >{{ contrat.sous_traitant.entreprise }}</span
           >{% if contrat.sous_traitant.capital and contrat.sous_traitant.capital != 0 %}, au capital de
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >{{ contrat.sous_traitant.capital }}€</span
           >{% endif %}, dont le siège social est situé au
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >{{ contrat.sous_traitant.adresse }}</span
           >,
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >{{ contrat.sous_traitant.code_postal }} -
           </span>
 
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >{{ contrat.sous_traitant.ville }}</span
           >, immatriculée au
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >{{ contrat.sous_traitant.ville_rcs }}</span
           >
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >{{ contrat.sous_traitant.numero_rcs }}</span
           >, représentée par
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >{{ contrat.sous_traitant.representant }}</span
           >,
         </p>
@@ -216,10 +227,10 @@
           Par les présentes, le sous-traitant s'engage à réaliser pour le compte
           de l'entrepreneur principal, les travaux suivants :
         </p>
-        <p style="font-weight: bold; color: black">
+        <p style="font-weight: bold; color: #283747">
           {{ contrat.description_prestation }}
         </p>
-        <p style="font-weight: bold; color: black">CCTP en annexes</p>
+        <p style="font-weight: bold; color: #283747">CCTP en annexes</p>
       </div>
 
       <div class="section">
@@ -229,11 +240,11 @@
         <p>
           La date prévue pour le début des travaux confiés au sous-traitant est
           fixée au :
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >{{ contrat.date_debut|date:"d/m/y" }}</span
           >
           <br />La durée prévisible des travaux est estimée à :
-          <span style="font-weight: bold; color: black"
+          <span style="font-weight: bold; color: #283747"
             >{{ contrat.duree }}</span
           >
         </p>
@@ -245,20 +256,20 @@
           <strong>Article 3 - Lieu d'exécution</strong>
         </p>
         Les travaux seront réalisés à l'endroit suivant :
-        <span style="font-weight: bold; color: black"
+        <span style="font-weight: bold; color: #283747"
           >{{ contrat.adresse_prestation }}</span
         ><br />
         Nom de l'opérations :
-        <span style="font-weight: bold; color: black"
+        <span style="font-weight: bold; color: #283747"
           >{{ contrat.nom_operation }}</span
         ><br />
         Nom du maitre de l'ouvrage :
-        <span style="font-weight: bold; color: black"
+        <span style="font-weight: bold; color: #283747"
           >{{ contrat.nom_maitre_ouvrage }}</span
         ><br />
 
         Nom du maître d'oeuvre :
-        <span style="font-weight: bold; color: black"
+        <span style="font-weight: bold; color: #283747"
           >{{ contrat.nom_maitre_oeuvre }}</span
         >
       </div>
@@ -275,7 +286,7 @@
 
         <span class="indented-line"
           >- Une somme forfaitaire :
-          <span style="font-weight: bold; color: black">
+          <span style="font-weight: bold; color: #283747">
             {{ contrat.montant_operation }} € HT </span
           >.</span
         >
@@ -401,11 +412,11 @@
           <p>
             Le client <br />
             La société
-            <span style="color: black; font-weight: bold"
+            <span style="color: #283747; font-weight: bold"
               >MJR SERVICES</span
             ><br />
             Représenté par
-            <span style="color: black; font-weight: bold">Adel MAJRI</span
+            <span style="color: #283747; font-weight: bold">Adel MAJRI</span
             ><br />
           </p>
         </div>
@@ -413,18 +424,18 @@
         <div class="signature-box">
           <p>
             Fait à Marseille, le
-            <span style="color: black; font-weight: bold"
+            <span style="color: #283747; font-weight: bold"
               >{{ contrat.date_creation|date:"d/m/Y" }}</span
             >
           </p>
           <p>
             Le prestataire<br />
             La société
-            <span style="color: black; font-weight: bold"
+            <span style="color: #283747; font-weight: bold"
               >{{ contrat.sous_traitant.entreprise }}</span
             ><br />
             Représenté par
-            <span style="color: black; font-weight: bold"
+            <span style="color: #283747; font-weight: bold"
               >{{ contrat.sous_traitant.representant }}</span
             ><br />
           </p>
