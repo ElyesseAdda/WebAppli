@@ -49,6 +49,8 @@ const ListeClient = () => {
     rue_societe: "",
     codepostal_societe: "",
     client_name: "",
+    client_nom: "",
+    client_prenom: "",
   });
   const [clients, setClients] = useState([]);
   const [uploadingLogo, setUploadingLogo] = useState(null);
@@ -86,23 +88,53 @@ const ListeClient = () => {
     fetchSocietes();
   }, [fetchSocietes]);
 
+  const getClientById = (clientId) =>
+    clients.find((c) => String(c.id) === String(clientId));
+
+  const emptyForm = () => ({
+    nom_societe: "",
+    ville_societe: "",
+    rue_societe: "",
+    codepostal_societe: "",
+    client_name: "",
+    client_nom: "",
+    client_prenom: "",
+  });
+
   const handleOpenCreate = () => {
     setEditingSociete(null);
-    setFormData({ nom_societe: "", ville_societe: "", rue_societe: "", codepostal_societe: "", client_name: "" });
+    setFormData(emptyForm());
     setOpenModal(true);
   };
 
   const handleOpenEdit = (societe) => {
     setEditingSociete(societe);
     const cid = societe.client_name;
+    const client = getClientById(cid);
     setFormData({
       nom_societe: societe.nom_societe || "",
       ville_societe: societe.ville_societe || "",
       rue_societe: societe.rue_societe || "",
       codepostal_societe: societe.codepostal_societe || "",
       client_name: cid != null && cid !== "" ? cid : "",
+      client_nom: client?.name || "",
+      client_prenom: client?.surname || "",
     });
     setOpenModal(true);
+  };
+
+  const handleClientSelect = (value) => {
+    if (value === "") {
+      setFormData((p) => ({ ...p, client_name: "", client_nom: "", client_prenom: "" }));
+      return;
+    }
+    const client = getClientById(value);
+    setFormData((p) => ({
+      ...p,
+      client_name: Number(value),
+      client_nom: client?.name || "",
+      client_prenom: client?.surname || "",
+    }));
   };
 
   const buildSocietePayload = () => {
@@ -138,8 +170,29 @@ const ListeClient = () => {
       showSnackbar("Veuillez selectionner un client", "error");
       return;
     }
+    const clientNom = formData.client_nom.trim();
+    const clientPrenom = formData.client_prenom.trim();
+    if (!clientNom && !clientPrenom) {
+      showSnackbar("Le nom ou le prenom du client est requis", "error");
+      return;
+    }
+    if (clientPrenom.length > 25) {
+      showSnackbar("Le prenom du client ne peut pas depasser 25 caracteres", "error");
+      return;
+    }
     const payload = buildSocietePayload();
     try {
+      const selected = getClientById(formData.client_name);
+      const nameChanged =
+        !selected ||
+        clientNom !== (selected.name || "") ||
+        clientPrenom !== (selected.surname || "");
+      if (nameChanged) {
+        await axios.patch(`/api/client/${formData.client_name}/`, {
+          name: clientNom,
+          surname: clientPrenom,
+        });
+      }
       if (editingSociete) {
         await axios.put(`/api/societe/${editingSociete.id}/`, payload);
         showSnackbar("Societe mise a jour");
@@ -364,13 +417,7 @@ const ListeClient = () => {
               labelId="societe-client-label"
               label="Client *"
               value={formData.client_name === "" ? "" : formData.client_name}
-              onChange={(e) => {
-                const v = e.target.value;
-                setFormData((p) => ({
-                  ...p,
-                  client_name: v === "" ? "" : Number(v),
-                }));
-              }}
+              onChange={(e) => handleClientSelect(e.target.value)}
             >
               <MenuItem value="">
                 <em>Choisir un client</em>
@@ -382,6 +429,26 @@ const ListeClient = () => {
               ))}
             </Select>
           </FormControl>
+          {formData.client_name !== "" && formData.client_name != null && (
+            <Box sx={{ display: "flex", gap: 2 }}>
+              <TextField
+                fullWidth
+                margin="normal"
+                label="Nom du client"
+                value={formData.client_nom}
+                onChange={(e) => setFormData((p) => ({ ...p, client_nom: e.target.value }))}
+                inputProps={{ maxLength: 100 }}
+              />
+              <TextField
+                fullWidth
+                margin="normal"
+                label="Prenom du client"
+                value={formData.client_prenom}
+                onChange={(e) => setFormData((p) => ({ ...p, client_prenom: e.target.value }))}
+                inputProps={{ maxLength: 25 }}
+              />
+            </Box>
+          )}
           <TextField
             fullWidth margin="normal" label="Ville"
             value={formData.ville_societe}
