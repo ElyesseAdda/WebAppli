@@ -147,8 +147,13 @@ manage_django() {
     mkdir -p staticfiles/frontend
     
     export DJANGO_SETTINGS_MODULE=Application.settings_production
+    python scripts/generate_pwa_icons.py || true
     python manage.py collectstatic --noinput --clear
     python manage.py migrate
+
+    for f in manifest.json manifest_rapports.json icon-192.png icon-512.png icon-maskable-512.png; do
+        [ -f "frontend/static/$f" ] && cp -f "frontend/static/$f" "staticfiles/$f" || true
+    done
     
     # Permissions
     sudo chown -R www-data:www-data staticfiles/

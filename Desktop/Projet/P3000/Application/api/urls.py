@@ -155,6 +155,7 @@ from .pdf_views import (
     generate_situation_pdf_drive,
     generate_bon_commande_pdf_drive,
     generate_facture_pdf_drive,
+    preview_document_drive_folder,
     download_pdf_from_s3,
     download_file_from_drive,
     list_pdfs_in_drive,
@@ -651,6 +652,7 @@ urlpatterns += [
     path('generate-situation-pdf-drive/', generate_situation_pdf_drive, name='generate_situation_pdf_drive'),
     path('generate-bon-commande-pdf-drive/', generate_bon_commande_pdf_drive, name='generate_bon_commande_pdf_drive'),
     path('generate-facture-pdf-drive/', generate_facture_pdf_drive, name='generate_facture_pdf_drive'),
+    path('preview-document-drive-folder/', preview_document_drive_folder, name='preview_document_drive_folder'),
     
     # Vue pour le remplacement après confirmation
     path('replace-file-after-confirmation/', replace_file_after_confirmation, name='replace_file_after_confirmation'),

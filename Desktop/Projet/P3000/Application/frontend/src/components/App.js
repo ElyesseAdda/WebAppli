@@ -39,6 +39,7 @@ import GanttDetail from "./Gantt/GanttDetail";
 import ListeGantt from "./Gantt/ListeGantt";
 import GestionAppelsOffres from "./GestionAppelsOffres";
 import GlobalConflictModal from "./GlobalConflictModal";
+import DocumentDriveDestinationModal from "./DocumentDriveDestinationModal";
 import PatchNotesModal from "./PatchNotesModal";
 import Layout from "./Layout";
 import ListeBonCommande from "./ListeBonCommande";
@@ -160,6 +161,7 @@ function App() {
         <PageTitleManager />
         {/* Modal global pour les conflits de fichiers - accessible partout */}
         <GlobalConflictModal />
+        <DocumentDriveDestinationModal />
         {isAuthenticated && <PatchNotesModal />}
 
         <Routes>

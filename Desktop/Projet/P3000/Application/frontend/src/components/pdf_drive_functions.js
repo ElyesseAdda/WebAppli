@@ -3,6 +3,7 @@
  */
 
 import axios from "axios";
+import { requestDriveDestination } from "../utils/driveDestinationPrompt";
 
 // Configuration de base
 const API_BASE_URL =
@@ -194,6 +195,32 @@ export const generateDevisMarchePDFDrive = async (
   onSuccess,
   onError
 ) => {
+  const choice = await requestDriveDestination({
+    documentLabel: "Devis marché",
+    documentName: appelOffresName,
+    previewParams: {
+      document_type: "devis_marche",
+      devis_id: devisId,
+      appel_offres_id: appelOffresId,
+      appel_offres_name: appelOffresName,
+      societe_name: societeName,
+    },
+  });
+  if (!choice || choice.cancelled) {
+    return { success: false, cancelled: true };
+  }
+
+  const params = {
+    devis_id: devisId,
+    appel_offres_id: appelOffresId,
+    appel_offres_name: appelOffresName,
+    societe_name: societeName,
+  };
+  if (choice.mode === "custom" && choice.path) {
+    params.custom_path = choice.path;
+    params.custom_path_is_full = "true";
+  }
+
   // Afficher l'indicateur de chargement immédiatement
   showLoadingNotification(
     `Génération du devis marché ${appelOffresName} vers le Drive...`
@@ -208,12 +235,7 @@ export const generateDevisMarchePDFDrive = async (
     const response = await axios.get(
       `${API_BASE_URL}/generate-devis-marche-pdf-drive/`,
       {
-        params: {
-          devis_id: devisId,
-          appel_offres_id: appelOffresId,
-          appel_offres_name: appelOffresName,
-          societe_name: societeName,
-        },
+        params,
         withCredentials: true,
       }
     );

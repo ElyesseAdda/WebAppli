@@ -19,6 +19,7 @@ import { useRapports, RAPPORTS_LIST_PAGE_SIZE } from "../../hooks/useRapports";
 import StatusChangeModal from "../StatusChangeModal";
 import { RegeneratePDFIconButton } from "../shared/RegeneratePDFButton";
 import { DOCUMENT_TYPES } from "../../config/documentTypeConfig";
+import { requestDriveDestination } from "../../utils/driveDestinationPrompt";
 
 const STATUT_LABELS = {
   brouillon: "Brouillon",
@@ -220,9 +221,31 @@ const RapportsPage = () => {
       if (newStatut === "termine") {
         setSnackbar({ open: true, message: "Téléversement vers le Drive en cours...", severity: "info" });
         try {
-          await axios.get(
-            `/api/generate-rapport-intervention-pdf-drive/?rapport_id=${rapportToUpdate.id}`
-          );
+          const choice = await requestDriveDestination({
+            documentLabel: "Rapport d'intervention",
+            documentName: rapportToUpdate.numero_rapport || `Rapport ${rapportToUpdate.id}`,
+            previewParams: {
+              document_type: "rapport_intervention",
+              rapport_id: rapportToUpdate.id,
+            },
+          });
+          if (!choice || choice.cancelled) {
+            setSnackbar({
+              open: true,
+              message: "Statut mis à jour. Enregistrement Drive annulé.",
+              severity: "info",
+            });
+            setShowStatusModal(false);
+            setRapportToUpdate(null);
+            loadRapports();
+            return;
+          }
+          const params = new URLSearchParams({ rapport_id: rapportToUpdate.id });
+          if (choice.mode === "custom" && choice.path) {
+            params.set("custom_path", choice.path);
+            params.set("custom_path_is_full", "true");
+          }
+          await axios.get(`/api/generate-rapport-intervention-pdf-drive/?${params.toString()}`);
           setSnackbar({
             open: true,
             message: "Statut mis à jour et rapport téléversé dans le Drive",
