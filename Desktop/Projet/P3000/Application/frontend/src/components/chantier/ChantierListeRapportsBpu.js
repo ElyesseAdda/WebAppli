@@ -1,7 +1,8 @@
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
-import { Box, Card, CardActionArea, CardContent, CircularProgress, Typography } from "@mui/material";
+import { Box, CircularProgress, Typography } from "@mui/material";
 import axios from "axios";
 import React, { useEffect, useState } from "react";
+import { Pastille, bpu, carteSx, dateFr } from "../RapportBpu/bpuUi";
 
 const ChantierListeRapportsBpu = ({ chantierData }) => {
   const [rapports, setRapports] = useState([]);
@@ -40,27 +41,58 @@ const ChantierListeRapportsBpu = ({ chantierData }) => {
   }
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
       {rapports.map((rapport) => (
-        <Card key={rapport.id} variant="outlined">
-          <CardActionArea
-            disabled={!rapport.pdf_url}
-            onClick={() => rapport.pdf_url && window.open(rapport.pdf_url, "_blank", "noopener,noreferrer")}
+        <Box
+          key={rapport.id}
+          role="button"
+          tabIndex={rapport.pdf_url ? 0 : -1}
+          onClick={() => rapport.pdf_url && window.open(rapport.pdf_url, "_blank", "noopener,noreferrer")}
+          onKeyDown={(e) => {
+            if (!rapport.pdf_url) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              window.open(rapport.pdf_url, "_blank", "noopener,noreferrer");
+            }
+          }}
+          sx={{
+            ...carteSx,
+            display: "flex",
+            gap: 1.5,
+            alignItems: "center",
+            p: 1.75,
+            cursor: rapport.pdf_url ? "pointer" : "default",
+            opacity: rapport.pdf_url ? 1 : 0.85,
+          }}
+        >
+          <Box
+            sx={{
+              width: 42,
+              height: 42,
+              borderRadius: "12px",
+              bgcolor: bpu.blueSoft,
+              color: bpu.blue,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
           >
-            <CardContent sx={{ display: "flex", gap: 2, alignItems: "center" }}>
-              <DescriptionOutlinedIcon color="primary" />
-              <Box>
-                <Typography fontWeight={700}>
-                  {rapport.libelle || "Rapport BPU"} — devis {rapport.devis_numero}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {rapport.date} · {rapport.nb_lignes || 0} prestation(s)
-                  {rapport.pdf_url ? " · Ouvrir le PDF" : " · PDF pas encore généré"}
-                </Typography>
-              </Box>
-            </CardContent>
-          </CardActionArea>
-        </Card>
+            <DescriptionOutlinedIcon />
+          </Box>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontWeight: 800, color: bpu.ink }}>
+              {rapport.libelle || "Rapport BPU"} — devis {rapport.devis_numero}
+            </Typography>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mt: 0.75 }}>
+              <Pastille tone="ink">{dateFr(rapport.date)}</Pastille>
+              <Pastille tone="mute">{rapport.nb_lignes || 0} prestation{(rapport.nb_lignes || 0) > 1 ? "s" : ""}</Pastille>
+              <Pastille tone={rapport.pdf_url ? "blue" : "mute"}>
+                {rapport.pdf_url ? "Ouvrir le PDF" : "PDF pas encore généré"}
+              </Pastille>
+            </Box>
+          </Box>
+        </Box>
       ))}
     </Box>
   );

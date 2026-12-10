@@ -51,6 +51,15 @@ def _refuser_si_pas_staff(request):
     return None
 
 
+def _prestations_frequentes(qs, limite=15):
+    """Lignes du catalogue les plus souvent ajoutées à un rapport."""
+    return (
+        qs.annotate(nb_utilisations=Count("utilisations"))
+        .filter(nb_utilisations__gt=0)
+        .order_by("-nb_utilisations", "ordre", "id")[:limite]
+    )
+
+
 def _filtrer_texte(qs, texte, avec_code):
     for token in (texte or "").split():
         filtre = (
@@ -128,6 +137,8 @@ class BpuForfaitLigneViewSet(viewsets.ModelViewSet):
         staff = est_staff(self.request.user)
         if not staff:
             qs = qs.filter(masquee_mobile=False)
+        if self.request.query_params.get("frequentes") in {"1", "true"}:
+            return _prestations_frequentes(qs)
         qs = _filtrer_texte(qs, self.request.query_params.get("q", ""), avec_code=staff)
         partie = self.request.query_params.get("partie")
         if partie:

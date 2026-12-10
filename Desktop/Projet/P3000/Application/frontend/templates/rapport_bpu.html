@@ -11,6 +11,7 @@
             font-family: 'Roboto', Arial, sans-serif;
             font-size: 11pt;
             color: #333;
+            background: #fff;
             width: 210mm;
             margin: 0 auto;
             padding: 12mm;
@@ -25,6 +26,7 @@
             margin-bottom: 12px;
         }
         .header img { max-height: 90px; max-width: 180px; object-fit: contain; }
+        .header-logos { display: flex; align-items: center; gap: 12px; margin-left: auto; }
         .report-title {
             text-align: center;
             font-size: 22pt;
@@ -55,12 +57,13 @@
 </head>
 <body>
     <div class="header">
+        <img src="{% static 'logo.png' %}" alt="Logo" />
         {% if logo_urls %}
+        <div class="header-logos">
             {% for url in logo_urls %}
                 <img src="{{ url }}" alt="Logo" />
             {% endfor %}
-        {% else %}
-            <img src="{% static 'logo.png' %}" alt="Logo" />
+        </div>
         {% endif %}
     </div>
     <h1 class="report-title">{{ rapport.libelle|default:"Rapport de prestations" }}</h1>

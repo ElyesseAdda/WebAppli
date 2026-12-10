@@ -1,35 +1,30 @@
+import AddIcon from "@mui/icons-material/Add";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
+import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import {
+  Alert,
   Autocomplete,
   Box,
   Button,
   Checkbox,
   IconButton,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   TextField,
   Typography,
 } from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import axios from "axios";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { userHasAppAdminAccess } from "../../hooks/useAuth";
+import { ChampRecherche, Pastille, bpu, boutonContourSurBleuSx, boutonSurBleuSx, carteSx, euro, grouper, lisible } from "./bpuUi";
 
-const euro = (v) =>
-  Number(v || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-const grouper = (lignes) => {
-  const map = new Map();
-  lignes.forEach((ligne) => {
-    const cle = [ligne.partie, ligne.sous_partie, ligne.sous_sous_partie].filter(Boolean).join(" › ") || "Autres";
-    if (!map.has(cle)) map.set(cle, []);
-    map.get(cle).push(ligne);
-  });
-  return [...map.entries()];
+const boutonSx = {
+  borderRadius: "12px",
+  textTransform: "none",
+  fontWeight: 700,
+  boxShadow: "none",
 };
 
 const RapportBpuFiche = ({ user }) => {
@@ -38,6 +33,7 @@ const RapportBpuFiche = ({ user }) => {
   const staff = userHasAppAdminAccess(user);
   const [rapport, setRapport] = useState(null);
   const [recherche, setRecherche] = useState("");
+  const [listeFrequente, setListeFrequente] = useState(true);
   const [resultats, setResultats] = useState([]);
   const [devisChoix, setDevisChoix] = useState([]);
   const [devisSaisie, setDevisSaisie] = useState("");
@@ -83,16 +79,16 @@ const RapportBpuFiche = ({ user }) => {
 
   useEffect(() => {
     const q = recherche.trim();
-    if (q.length < 2) {
-      setResultats([]);
-      return undefined;
-    }
+    const frequente = q.length < 2;
     const timer = setTimeout(() => {
       axios
-        .get("/api/bpu-forfait-lignes/", { params: { q } })
-        .then((res) => setResultats(res.data || []))
+        .get("/api/bpu-forfait-lignes/", { params: frequente ? { frequentes: 1 } : { q } })
+        .then((res) => {
+          setResultats(res.data || []);
+          setListeFrequente(frequente);
+        })
         .catch(() => setResultats([]));
-    }, 250);
+    }, frequente ? 0 : 250);
     return () => clearTimeout(timer);
   }, [recherche]);
 
@@ -114,6 +110,14 @@ const RapportBpuFiche = ({ user }) => {
     return [devisActuel, ...devisChoix];
   }, [devisActuel, devisChoix]);
   const client = devisActuel?.logo_client || rapport?.logo_client;
+  const logosAffiches = [
+    ...(client ? [{ ...client, id: `client-${client.s3_key}`, source: "client", libelle: `Logo client — ${client.nom}` }] : []),
+    ...logos.map((logo) => ({
+      ...logo,
+      source: logo.source || "bibliotheque",
+      libelle: `${logo.nom}${logo.par_defaut ? " · par défaut" : ""}`,
+    })),
+  ];
 
   const ajouter = async (catalogueId) => {
     await axios.post(`/api/rapports-bpu/${id}/lignes/`, { catalogue_id: catalogueId });
@@ -219,228 +223,326 @@ const RapportBpuFiche = ({ user }) => {
   };
 
   if (!rapport) {
-    return <Box sx={{ p: 3 }}><Typography>{erreur || "Chargement…"}</Typography></Box>;
+    return (
+      <Box sx={{ p: 3, minHeight: "40vh" }}>
+        <Typography sx={{ color: erreur ? "#ffe1e1" : "#fff", fontWeight: 600 }}>
+          {erreur || "Chargement…"}
+        </Typography>
+      </Box>
+    );
   }
 
+  const majLigne = (ligne, champ, valeur) => {
+    const lignes = rapport.lignes.map((l) => (l.id === ligne.id ? { ...l, [champ]: valeur } : l));
+    setRapport({ ...rapport, lignes });
+  };
 
   return (
-    <Box sx={{ p: 3, display: "flex", flexDirection: "column", gap: 2 }}>
-      <Button sx={{ alignSelf: "flex-start" }} onClick={() => navigate("/RapportsBpu")}>Retour</Button>
-      <Typography variant="h5" fontWeight={700}>Rapport BPU</Typography>
-      <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
-        <TextField
-          label="Libellé"
-          value={rapport.libelle || ""}
-          onChange={(e) => setRapport({ ...rapport, libelle: e.target.value })}
-          sx={{ minWidth: 280 }}
-        />
-        <TextField
-          label="Date"
-          type="date"
-          value={rapport.date || ""}
-          onChange={(e) => setRapport({ ...rapport, date: e.target.value })}
-          InputLabelProps={{ shrink: true }}
-        />
-      </Box>
-
-      {staff && (
-        <Paper sx={{ p: 2 }}>
-          <Typography fontWeight={700} sx={{ mb: 1 }}>Devis</Typography>
-          <Autocomplete
-            fullWidth
-            autoHighlight
-            clearOnEscape
-            clearOnBlur={false}
-            options={devisOptions}
-            value={devisActuel}
-            onInputChange={(_, valeur, raison) => {
-              if (raison === "input" || raison === "clear") setDevisSaisie(valeur);
-            }}
-            onChange={(_, valeur, raison) => {
-              if (raison === "blur") return;
-              const devisId = valeur ? valeur.id : null;
-              devisIdRef.current = devisId;
-              setRapport((actuel) => (actuel ? { ...actuel, devis: devisId } : actuel));
-            }}
-            getOptionLabel={(d) => (d ? `${d.numero} — ${d.chantier_nom}` : "")}
-            isOptionEqualToValue={(a, b) => a?.id === b?.id}
-            noOptionsText="Aucun devis correspondant"
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Devis"
-                placeholder="Numéro ou nom du chantier"
-              />
-            )}
-            slotProps={{ listbox: { sx: { maxHeight: 320 } } }}
-          />
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            Un devis ne peut avoir qu'un seul rapport. Le PDF peut être généré sans devis. Quand un devis est lié, la régénération le place devant le rapport.
-          </Typography>
-        </Paper>
-      )}
-
-      {staff && (
-        <Paper sx={{ p: 2 }}>
-          <Typography fontWeight={700} sx={{ mb: 0.5 }}>Logos (3 maximum)</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-            Cochez jusqu'à trois logos. Ceux de la bibliothèque sont réutilisables. Le logo client vient de la société du devis.
-          </Typography>
-          {client ? (
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Checkbox
-                checked={clesChoisies.has(client.s3_key)}
-                onChange={() => basculerLogo({ ...client, source: "client" })}
-              />
-              {client.url && (
-                <Box component="img" src={client.url} alt="" sx={{ height: 36, objectFit: "contain" }} />
-              )}
-              <Typography>Logo client — {client.nom}</Typography>
-            </Box>
-          ) : (
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              {rapport.devis
-                ? "La société de ce devis n'a pas de logo."
-                : "Choisissez un devis pour proposer son logo, s'il est enregistré sur la société."}
-            </Typography>
-          )}
-          {logos.map((logo) => (
-            <Box key={logo.id} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Checkbox checked={clesChoisies.has(logo.s3_key)} onChange={() => basculerLogo(logo)} />
-              {logo.url && (
-                <Box component="img" src={logo.url} alt="" sx={{ height: 36, objectFit: "contain" }} />
-              )}
-              <Typography>{logo.nom}{logo.par_defaut ? " (par défaut)" : ""}</Typography>
-            </Box>
-          ))}
-          {logos.length === 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              La bibliothèque est vide.
-            </Typography>
-          )}
-          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center", mt: 2 }}>
-            <TextField
-              size="small"
-              label="Nom du logo"
-              value={logoNom}
-              onChange={(e) => setLogoNom(e.target.value)}
-            />
-            <Button variant="outlined" component="label">
-              Choisir une image
-              <input
-                hidden
-                type="file"
-                accept="image/*"
-                onChange={(e) => setLogoFichier(e.target.files?.[0] || null)}
-              />
+    <Box sx={{ minHeight: "calc(100vh - 64px)", px: { xs: 2, md: 3.5 }, py: { xs: 2.5, md: 3 } }}>
+      <Box sx={{ maxWidth: 1180, mx: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, flexWrap: "wrap", alignItems: "flex-start" }}>
+          <Box>
+            <Button
+              startIcon={<ArrowBackIcon />}
+              onClick={() => navigate("/RapportsBpu")}
+              sx={{ ...boutonSx, color: "rgba(255,255,255,0.9)", px: 0, mb: 0.5, "&:hover": { bgcolor: "transparent", color: "#fff" } }}
+            >
+              Rapports
             </Button>
-            <Typography variant="body2">{logoFichier?.name || "Aucun fichier"}</Typography>
-            <Button variant="contained" disabled={!logoFichier} onClick={ajouterLogo}>
-              Ajouter à la bibliothèque
-            </Button>
+            <Typography sx={{ color: "#fff", fontSize: { xs: "1.5rem", md: "1.8rem" }, fontWeight: 800, lineHeight: 1.15 }}>
+              {rapport.libelle || "Rapport sans nom"}
+            </Typography>
+            <Box sx={{ display: "flex", gap: 0.75, mt: 1, flexWrap: "wrap" }}>
+              <Pastille tone="verre">{(rapport.lignes || []).length} prestation{(rapport.lignes || []).length > 1 ? "s" : ""}</Pastille>
+              <Pastille tone="verre">
+                <Box component="span" sx={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {rapport.devis_numero || "Sans devis"}
+                </Box>
+              </Pastille>
+            </Box>
           </Box>
-        </Paper>
-      )}
-
-      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-        <Button variant="contained" onClick={enregistrer}>Enregistrer</Button>
-        {staff && (
-          <Button variant="outlined" onClick={generer} disabled={generation}>
-            {generation ? "Génération…" : rapport.pdf_url ? "Régénérer le PDF" : "Générer le PDF"}
-          </Button>
-        )}
-        {rapport.pdf_url && (
-          <Button href={rapport.pdf_url} target="_blank" rel="noreferrer">Ouvrir le PDF</Button>
-        )}
-      </Box>
-      {message && <Typography color="success.main">{message}</Typography>}
-      {erreur && <Typography color="error">{erreur}</Typography>}
-
-      <TextField
-        label="Chercher une prestation (partie, sous-partie ou libellé)"
-        value={recherche}
-        onChange={(e) => setRecherche(e.target.value)}
-        fullWidth
-      />
-      {groupesRecherche.map(([titre, lignes]) => (
-        <Box key={titre}>
-          <Typography variant="subtitle2" fontWeight={700}>{titre}</Typography>
-          {lignes.map((ligne) => (
-            <Paper key={ligne.id} sx={{ p: 1.5, mb: 1, display: "flex", justifyContent: "space-between", gap: 2 }}>
-              <Box>
-                <Typography>{ligne.libelle}</Typography>
-                {staff && (
-                  <Typography variant="caption" color="text.secondary">
-                    {ligne.code} · {euro(ligne.pu_ht)} € · −15 % {euro(ligne.pu_ht_moins_15)} € · col. G {euro(ligne.pu_ht_col_g)} €
-                  </Typography>
-                )}
-              </Box>
-              <Button onClick={() => ajouter(ligne.id)}>Ajouter</Button>
-            </Paper>
-          ))}
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+            <Button variant="contained" startIcon={<SaveOutlinedIcon />} onClick={enregistrer} sx={boutonSurBleuSx}>
+              Enregistrer
+            </Button>
+            {staff && (
+              <Button
+                variant="outlined"
+                startIcon={<PictureAsPdfIcon />}
+                onClick={generer}
+                disabled={generation}
+                sx={boutonContourSurBleuSx}
+              >
+                {generation ? "Génération…" : rapport.pdf_url ? "Régénérer le PDF" : "Générer le PDF"}
+              </Button>
+            )}
+            {rapport.pdf_url && (
+              <Button
+                href={rapport.pdf_url}
+                target="_blank"
+                rel="noreferrer"
+                startIcon={<OpenInNewIcon />}
+                sx={{ ...boutonContourSurBleuSx, border: "none" }}
+              >
+                Ouvrir le PDF
+              </Button>
+            )}
+          </Box>
         </Box>
-      ))}
 
-      <Typography variant="h6" fontWeight={700}>Prestations du rapport</Typography>
-      <Paper sx={{ overflow: "auto" }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              {staff && <TableCell>Code</TableCell>}
-              <TableCell>Prestation</TableCell>
-              <TableCell>Qté</TableCell>
-              <TableCell>Unité</TableCell>
-              {staff && <TableCell>PU HT</TableCell>}
-              {staff && <TableCell>−15 %</TableCell>}
-              {staff && <TableCell>Col. G</TableCell>}
-              <TableCell />
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {(rapport.lignes || []).map((ligne) => (
-              <TableRow key={ligne.id}>
-                {staff && <TableCell>{ligne.code}</TableCell>}
-                <TableCell>
-                  <Typography variant="caption" color="text.secondary" display="block">
-                    {[ligne.partie, ligne.sous_partie, ligne.sous_sous_partie].filter(Boolean).join(" › ")}
-                  </Typography>
-                  {ligne.libelle}
-                </TableCell>
-                <TableCell>
+        {message && <Alert severity="success" sx={{ borderRadius: "12px" }}>{message}</Alert>}
+        {erreur && <Alert severity="error" sx={{ borderRadius: "12px" }}>{erreur}</Alert>}
+
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: staff ? "1fr 1fr" : "1fr" }, gap: 2 }}>
+          <Box sx={{ ...carteSx, p: 2.25, display: "flex", flexDirection: "column", gap: 2 }}>
+            <Typography sx={{ fontWeight: 800, color: bpu.ink }}>Identité</Typography>
+            <TextField
+              label="Libellé"
+              value={rapport.libelle || ""}
+              onChange={(e) => setRapport({ ...rapport, libelle: e.target.value })}
+              fullWidth
+            />
+            <TextField
+              label="Date"
+              type="date"
+              value={rapport.date || ""}
+              onChange={(e) => setRapport({ ...rapport, date: e.target.value })}
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+            />
+          </Box>
+
+          {staff && (
+            <Box sx={{ ...carteSx, p: 2.25 }}>
+              <Typography sx={{ fontWeight: 800, color: bpu.ink, mb: 0.5 }}>Devis</Typography>
+              <Typography sx={{ color: bpu.muted, fontSize: "0.85rem", mb: 1.5 }}>
+                Un devis ne peut avoir qu'un seul rapport. Le PDF peut être généré sans devis. Quand un devis est lié, il est placé devant le rapport.
+              </Typography>
+              <Autocomplete
+                fullWidth
+                autoHighlight
+                clearOnEscape
+                clearOnBlur={false}
+                options={devisOptions}
+                value={devisActuel}
+                onInputChange={(_, valeur, raison) => {
+                  if (raison === "input" || raison === "clear") setDevisSaisie(valeur);
+                }}
+                onChange={(_, valeur, raison) => {
+                  if (raison === "blur") return;
+                  const devisId = valeur ? valeur.id : null;
+                  devisIdRef.current = devisId;
+                  setRapport((actuel) => (actuel ? { ...actuel, devis: devisId } : actuel));
+                }}
+                getOptionLabel={(d) => (d ? `${d.numero} — ${d.chantier_nom}` : "")}
+                isOptionEqualToValue={(a, b) => a?.id === b?.id}
+                noOptionsText="Aucun devis correspondant"
+                renderInput={(params) => (
                   <TextField
-                    type="number"
-                    value={ligne.quantite}
-                    inputProps={{ min: 0.01, step: 1 }}
-                    onChange={(e) => {
-                      const lignes = rapport.lignes.map((l) => l.id === ligne.id ? { ...l, quantite: e.target.value } : l);
-                      setRapport({ ...rapport, lignes });
-                    }}
-                    onBlur={(e) => modifierLigne(ligne, { quantite: e.target.value })}
-                    sx={{ width: 90 }}
+                    {...params}
+                    label="Devis"
+                    placeholder="Numéro ou nom du chantier"
                   />
-                </TableCell>
-                <TableCell>
-                  <TextField
-                    value={ligne.unite}
-                    onChange={(e) => {
-                      const lignes = rapport.lignes.map((l) => l.id === ligne.id ? { ...l, unite: e.target.value } : l);
-                      setRapport({ ...rapport, lignes });
-                    }}
-                    onBlur={(e) => modifierLigne(ligne, { unite: e.target.value })}
-                    sx={{ width: 90 }}
-                  />
-                </TableCell>
-                {staff && <TableCell>{euro(ligne.pu_ht)}</TableCell>}
-                {staff && <TableCell>{euro(ligne.pu_ht_moins_15)}</TableCell>}
-                {staff && <TableCell>{euro(ligne.pu_ht_col_g)}</TableCell>}
-                <TableCell>
-                  <IconButton aria-label="Retirer" onClick={() => retirer(ligne)}><DeleteOutlineIcon /></IconButton>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Paper>
+                )}
+                slotProps={{ listbox: { sx: { maxHeight: 320 } } }}
+              />
+            </Box>
+          )}
+        </Box>
+
+        {staff && (
+          <Box sx={{ ...carteSx, p: 2.25 }}>
+            <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, flexWrap: "wrap", mb: 0.5 }}>
+              <Typography sx={{ fontWeight: 800, color: bpu.ink }}>Logos</Typography>
+              <Pastille tone={(rapport.logos || []).length >= 3 ? "blue" : "mute"}>
+                {(rapport.logos || []).length} / 3
+              </Pastille>
+            </Box>
+            <Typography sx={{ color: bpu.muted, fontSize: "0.85rem", mb: 1.75 }}>
+              {client
+                ? "Le logo de l'application reste en haut à gauche du PDF. Cliquez une carte pour ajouter un logo à droite. Le logo client vient de la société du devis."
+                : rapport.devis
+                  ? "Le logo de l'application reste en haut à gauche du PDF. Ce devis n'a pas de logo client."
+                  : "Le logo de l'application reste en haut à gauche du PDF. Choisissez un devis pour proposer son logo, ou un logo de la bibliothèque."}
+            </Typography>
+            {logosAffiches.length > 0 && (
+              <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 1.25, mb: 2 }}>
+                {logosAffiches.map((logo) => {
+                  const choisi = clesChoisies.has(logo.s3_key);
+                  return (
+                    <Box
+                      key={logo.id || logo.s3_key}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => basculerLogo(logo)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          basculerLogo(logo);
+                        }
+                      }}
+                      sx={{
+                        position: "relative",
+                        borderRadius: "14px",
+                        p: 1.25,
+                        cursor: "pointer",
+                        border: `1px solid ${choisi ? bpu.blue : bpu.line}`,
+                        bgcolor: choisi ? bpu.blueSoft : "#fff",
+                        boxShadow: choisi ? `inset 0 0 0 1px ${bpu.blue}` : "none",
+                        "&:focus-visible": { outline: `2px solid ${bpu.blue}`, outlineOffset: 2 },
+                      }}
+                    >
+                      <Checkbox checked={choisi} tabIndex={-1} sx={{ position: "absolute", top: 2, right: 2, p: 0.5, pointerEvents: "none" }} />
+                      <Box sx={{ height: 72, display: "flex", alignItems: "center", justifyContent: "center", mb: 1, px: 1 }}>
+                        {logo.url ? (
+                          <Box component="img" src={logo.url} alt="" sx={{ maxHeight: 64, maxWidth: "100%", objectFit: "contain" }} />
+                        ) : (
+                          <Typography sx={{ color: bpu.muted, fontSize: "0.75rem" }}>Sans aperçu</Typography>
+                        )}
+                      </Box>
+                      <Typography noWrap sx={{ color: bpu.ink, fontSize: "0.8rem", fontWeight: 700, textAlign: "center", px: 2.5 }}>{logo.libelle}</Typography>
+                    </Box>
+                  );
+                })}
+              </Box>
+            )}
+            {logos.length === 0 && !client && (
+              <Typography sx={{ color: bpu.muted, fontSize: "0.85rem", mb: 1.5 }}>
+                La bibliothèque est vide.
+              </Typography>
+            )}
+            <Box sx={{ display: "flex", gap: 1.25, flexWrap: "wrap", alignItems: "center" }}>
+              <TextField
+                size="small"
+                label="Nom du logo"
+                value={logoNom}
+                onChange={(e) => setLogoNom(e.target.value)}
+              />
+              <Button variant="outlined" component="label" sx={{ ...boutonSx, borderColor: bpu.line, color: bpu.ink }}>
+                Choisir une image
+                <input
+                  hidden
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setLogoFichier(e.target.files?.[0] || null)}
+                />
+              </Button>
+              <Typography sx={{ color: bpu.muted, fontSize: "0.85rem" }}>{logoFichier?.name || "Aucun fichier"}</Typography>
+              <Button variant="contained" disabled={!logoFichier} onClick={ajouterLogo} sx={{ ...boutonSx, bgcolor: bpu.blue, "&:hover": { bgcolor: bpu.blueDeep } }}>
+                Ajouter à la bibliothèque
+              </Button>
+            </Box>
+          </Box>
+        )}
+
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "minmax(320px, 0.9fr) 1.2fr" }, gap: 2, alignItems: "start" }}>
+          <Box sx={{ ...carteSx, p: 2.25, position: { lg: "sticky" }, top: 16 }}>
+            <Typography sx={{ fontWeight: 800, color: bpu.ink, mb: 1.25 }}>Ajouter une prestation</Typography>
+            <ChampRecherche
+              label="Recherche"
+              placeholder="Partie, sous-partie ou libellé"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+            />
+            <Typography sx={{ color: bpu.muted, fontSize: "0.8rem", mt: 1, mb: 1.25 }}>
+              {listeFrequente
+                ? resultats.length
+                  ? "Les plus utilisées"
+                  : "Aucune prestation utilisée pour le moment. Saisissez au moins 2 lettres."
+                : `${resultats.length} résultat${resultats.length > 1 ? "s" : ""}`}
+            </Typography>
+            <Box sx={{ maxHeight: 460, overflow: "auto", display: "flex", flexDirection: "column", gap: 1.5 }}>
+              {groupesRecherche.map(([titre, lignes]) => (
+                <Box key={titre}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.4 }}>
+                    <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: bpu.lime, flexShrink: 0 }} />
+                    <Typography sx={{ color: bpu.ink, fontWeight: 800, fontSize: "0.85rem" }}>{lisible(titre)}</Typography>
+                  </Box>
+                  {lignes.map((ligne) => (
+                    <Box
+                      key={ligne.id}
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        py: 1,
+                        borderTop: `1px solid ${bpu.line}`,
+                      }}
+                    >
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography sx={{ color: bpu.ink, fontWeight: 650, fontSize: "0.92rem" }}>{ligne.libelle}</Typography>
+                        {staff && (
+                          <Typography sx={{ color: bpu.muted, fontSize: "0.75rem" }}>
+                            {ligne.code} · {euro(ligne.pu_ht)} € · −15 % {euro(ligne.pu_ht_moins_15)} € · col. G {euro(ligne.pu_ht_col_g)} €
+                          </Typography>
+                        )}
+                      </Box>
+                      <IconButton
+                        aria-label="Ajouter"
+                        onClick={() => ajouter(ligne.id)}
+                        sx={{ bgcolor: bpu.blueSoft, color: bpu.blue, "&:hover": { bgcolor: bpu.blue, color: "#fff" } }}
+                      >
+                        <AddIcon />
+                      </IconButton>
+                    </Box>
+                  ))}
+                </Box>
+              ))}
+            </Box>
+          </Box>
+
+          <Box sx={{ ...carteSx, p: 2.25 }}>
+            <Typography sx={{ fontWeight: 800, color: bpu.ink, mb: 1.5 }}>Prestations du rapport</Typography>
+            {(rapport.lignes || []).length === 0 && (
+              <Typography sx={{ color: bpu.muted }}>
+                Aucune prestation pour l'instant. Cherchez dans le catalogue, puis ajoutez celles qui ont été réalisées.
+              </Typography>
+            )}
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
+              {(rapport.lignes || []).map((ligne) => (
+                <Box key={ligne.id} sx={{ border: `1px solid ${bpu.line}`, borderRadius: "14px", p: 1.5 }}>
+                  <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, alignItems: "flex-start" }}>
+                    <Box sx={{ minWidth: 0 }}>
+                      {ligne.partie && (
+                        <Box sx={{ mb: 0.6 }}><Pastille tone="mute">{lisible(ligne.partie)}</Pastille></Box>
+                      )}
+                      <Typography sx={{ color: bpu.ink, fontWeight: 750 }}>{ligne.libelle}</Typography>
+                      {staff && (
+                        <Typography sx={{ color: bpu.muted, fontSize: "0.75rem", mt: 0.35 }}>
+                          {ligne.code} · {euro(ligne.pu_ht)} € · −15 % {euro(ligne.pu_ht_moins_15)} € · col. G {euro(ligne.pu_ht_col_g)} €
+                        </Typography>
+                      )}
+                    </Box>
+                    <IconButton aria-label="Retirer" onClick={() => retirer(ligne)} sx={{ color: "#b42318" }}>
+                      <DeleteOutlineIcon />
+                    </IconButton>
+                  </Box>
+                  <Box sx={{ display: "flex", gap: 1.25, mt: 1.25 }}>
+                    <TextField
+                      label="Quantité"
+                      type="number"
+                      value={ligne.quantite}
+                      inputProps={{ min: 0.01, step: 1 }}
+                      onChange={(e) => majLigne(ligne, "quantite", e.target.value)}
+                      onBlur={(e) => modifierLigne(ligne, { quantite: e.target.value })}
+                      size="small"
+                      sx={{ width: 120 }}
+                    />
+                    <TextField
+                      label="Unité"
+                      value={ligne.unite}
+                      onChange={(e) => majLigne(ligne, "unite", e.target.value)}
+                      onBlur={(e) => modifierLigne(ligne, { unite: e.target.value })}
+                      size="small"
+                      sx={{ width: 120 }}
+                    />
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        </Box>
+      </Box>
     </Box>
   );
 };
