@@ -72,6 +72,10 @@ import RapportsPage from "./RapportIntervention/RapportsPage";
 import RapportForm from "./RapportIntervention/RapportForm";
 import RapportPreviewPage from "./RapportIntervention/RapportPreviewPage";
 import RapportMobileLayout from "./RapportIntervention/RapportMobileLayout";
+import RapportBpuPage from "./RapportBpu/RapportBpuPage";
+import RapportBpuFiche from "./RapportBpu/RapportBpuFiche";
+import CatalogueBpuPage from "./RapportBpu/CatalogueBpuPage";
+import RapportBpuMobile from "./RapportBpu/RapportBpuMobile";
 import MobileHomePage from "./MobileHomePage";
 import DriveMobileLayout from "./DriveV2/DriveMobileLayout";
 
@@ -782,6 +786,45 @@ function App() {
             element={
               <ProtectedRoute isAuthenticated={isAuthenticated}>
                 <RapportMobileLayout />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/RapportsBpu"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <Layout user={user} onLogout={handleLogout}>
+                  <RapportBpuPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/RapportsBpu/:id"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <Layout user={user} onLogout={handleLogout}>
+                  <RapportBpuFiche user={user} />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/CatalogueBpu"
+            element={
+              <AdminAppRoute isAuthenticated={isAuthenticated} user={user}>
+                <Layout user={user} onLogout={handleLogout}>
+                  <CatalogueBpuPage />
+                </Layout>
+              </AdminAppRoute>
+            }
+          />
+          <Route
+            path="/rapports-bpu-mobile"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <RapportBpuMobile />
               </ProtectedRoute>
             }
           />

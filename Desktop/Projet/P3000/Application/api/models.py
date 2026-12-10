@@ -4260,6 +4260,13 @@ from .models_rapport import (  # noqa: E402  (import après signaux/post_migrate
     default_dates_intervention_list,
 )
 
+from .models_bpu import (  # noqa: E402
+    BpuForfaitLigne,
+    LogoRapportBpu,
+    RapportBpu,
+    RapportBpuLigne,
+)
+
 
 # --- Diagrammes de Gantt -------------------------------------------------
 # Modèles définis dans ``api/models_gantt.py`` et réexportés ici afin de

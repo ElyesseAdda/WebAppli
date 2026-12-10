@@ -669,6 +669,7 @@ urlpatterns += [
 # --- URLs POUR LES RAPPORTS D'INTERVENTION / VIGIK+ ---
 urlpatterns += [
     path('', include('api.urls_rapport')),
+    path('', include('api.urls_bpu')),
 ]
 
 # --- URLs POUR LES DIAGRAMMES DE GANTT ---
