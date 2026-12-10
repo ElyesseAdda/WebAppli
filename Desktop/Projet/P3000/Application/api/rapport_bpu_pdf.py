@@ -133,10 +133,57 @@ def _fusionner(chemin_devis, chemin_rapport, chemin_sortie):
     fusion.close()
 
 
+def _enregistrer_pdf(rapport, chemin, cle, request):
+    auteur = getattr(request.user, "username", "Application")
+    if not upload_file_to_s3_robust(chemin, cle, modified_by=auteur):
+        return {"success": False, "error": "Le PDF n'a pas pu être déposé."}
+    ancienne = rapport.pdf_s3_key
+    rapport.pdf_s3_key = cle
+    rapport.save(update_fields=["pdf_s3_key", "updated_at"])
+    if ancienne and ancienne != cle and _existe(ancienne):
+        try:
+            get_s3_client().delete_object(Bucket=get_s3_bucket_name(), Key=ancienne)
+        except Exception:
+            pass
+    url = ""
+    try:
+        url = generate_presigned_url_for_display(cle)
+    except Exception:
+        url = ""
+    return {
+        "success": True,
+        "s3_file_path": cle,
+        "pdf_url": url,
+        "drive_url": f"/drive-v2?path={cle}&focus=file",
+    }
+
+
+def _deposer_rapport_seul(rapport, request):
+    """PDF du rapport seul, tant qu'aucun devis n'est lié."""
+    chemin = None
+    try:
+        chemin = _pdf_rapport_temporaire(rapport, request)
+        dossier = "rapports_bpu"
+        create_s3_folder_recursive(dossier)
+        titre = rapport.libelle or str(rapport.date)
+        nom = normalize_filename(f"Rapport BPU {rapport.id} {titre}") + ".pdf"
+        return _enregistrer_pdf(rapport, chemin, f"{dossier}/{nom}", request)
+    except Exception as exc:
+        return {"success": False, "error": str(exc)}
+    finally:
+        if chemin and os.path.exists(chemin):
+            try:
+                os.unlink(chemin)
+            except OSError:
+                pass
+
+
 def deposer_pdf_combine(rapport, request):
-    """Assemble devis puis rapport, et dépose le fichier dans le Drive du chantier."""
-    if not rapport.devis_id or not rapport.devis.chantier_id:
-        return {"success": False, "error": "Liez un devis de chantier avant de générer le PDF."}
+    """Sans devis : le rapport seul. Avec devis : devis puis rapport, dans le Drive du chantier."""
+    if not rapport.devis_id:
+        return _deposer_rapport_seul(rapport, request)
+    if not rapport.devis.chantier_id:
+        return {"success": False, "error": "Ce devis n'est pas lié à un chantier."}
 
     cle_devis, erreur = assurer_pdf_devis(rapport.devis, request)
     if not cle_devis:
@@ -159,30 +206,7 @@ def deposer_pdf_combine(rapport, request):
         dossier = f"Chantiers/{base}/DEVIS"
         create_s3_folder_recursive(dossier)
         nom = normalize_filename(f"Devis et rapport {rapport.devis.numero}") + ".pdf"
-        cle = f"{dossier}/{nom}"
-        auteur = getattr(request.user, "username", "Application")
-        if not upload_file_to_s3_robust(chemin_fusion, cle, modified_by=auteur):
-            return {"success": False, "error": "Le PDF combiné n'a pas pu être déposé dans le Drive."}
-
-        ancienne = rapport.pdf_s3_key
-        rapport.pdf_s3_key = cle
-        rapport.save(update_fields=["pdf_s3_key", "updated_at"])
-        if ancienne and ancienne != cle and _existe(ancienne):
-            try:
-                get_s3_client().delete_object(Bucket=get_s3_bucket_name(), Key=ancienne)
-            except Exception:
-                pass
-        url = ""
-        try:
-            url = generate_presigned_url_for_display(cle)
-        except Exception:
-            url = ""
-        return {
-            "success": True,
-            "s3_file_path": cle,
-            "pdf_url": url,
-            "drive_url": f"/drive-v2?path={cle}&focus=file",
-        }
+        return _enregistrer_pdf(rapport, chemin_fusion, f"{dossier}/{nom}", request)
     except Exception as exc:
         return {"success": False, "error": str(exc)}
     finally:

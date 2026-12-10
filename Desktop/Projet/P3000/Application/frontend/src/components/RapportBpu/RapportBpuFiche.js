@@ -1,4 +1,5 @@
 import {
+  Autocomplete,
   Box,
   Button,
   Checkbox,
@@ -14,7 +15,7 @@ import {
 } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import axios from "axios";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { userHasAppAdminAccess } from "../../hooks/useAuth";
 
@@ -39,9 +40,14 @@ const RapportBpuFiche = ({ user }) => {
   const [recherche, setRecherche] = useState("");
   const [resultats, setResultats] = useState([]);
   const [devisChoix, setDevisChoix] = useState([]);
+  const [devisSaisie, setDevisSaisie] = useState("");
   const [logos, setLogos] = useState([]);
+  const [logoNom, setLogoNom] = useState("");
+  const [logoFichier, setLogoFichier] = useState(null);
   const [message, setMessage] = useState("");
   const [erreur, setErreur] = useState("");
+  const [generation, setGeneration] = useState(false);
+  const devisIdRef = useRef(null);
 
   const charger = async () => {
     const res = await axios.get(`/api/rapports-bpu/${id}/`);
@@ -53,13 +59,27 @@ const RapportBpuFiche = ({ user }) => {
   }, [id]);
 
   useEffect(() => {
-    if (!staff) return;
+    devisIdRef.current = rapport?.devis ?? null;
+  }, [rapport?.devis]);
+
+  useEffect(() => {
+    if (!staff) return undefined;
     axios.get("/api/logos-rapport-bpu/").then((res) => setLogos(res.data || [])).catch(() => {});
-    axios
-      .get("/api/rapports-bpu/devis-disponibles/", { params: { rapport: id } })
-      .then((res) => setDevisChoix(res.data || []))
-      .catch(() => {});
-  }, [id, staff]);
+    return undefined;
+  }, [staff]);
+
+  useEffect(() => {
+    if (!staff) return undefined;
+    const timer = setTimeout(() => {
+      axios
+        .get("/api/rapports-bpu/devis-disponibles/", {
+          params: { rapport: id, q: devisSaisie.trim() },
+        })
+        .then((res) => setDevisChoix(res.data || []))
+        .catch(() => setDevisChoix([]));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [id, staff, devisSaisie]);
 
   useEffect(() => {
     const q = recherche.trim();
@@ -78,7 +98,22 @@ const RapportBpuFiche = ({ user }) => {
 
   const groupesRecherche = useMemo(() => grouper(resultats), [resultats]);
   const clesChoisies = new Set((rapport?.logos || []).map((l) => l.s3_key));
-  const client = rapport?.logo_client || devisChoix.find((d) => d.id === rapport?.devis)?.logo_client;
+  const devisActuel = useMemo(() => {
+    if (!rapport?.devis) return null;
+    const trouve = devisChoix.find((d) => d.id === rapport.devis);
+    if (trouve) return trouve;
+    return {
+      id: rapport.devis,
+      numero: rapport.devis_numero || "Devis lié",
+      chantier_nom: rapport.chantier_nom || "",
+      logo_client: rapport.logo_client,
+    };
+  }, [rapport, devisChoix]);
+  const devisOptions = useMemo(() => {
+    if (!devisActuel || devisChoix.some((d) => d.id === devisActuel.id)) return devisChoix;
+    return [devisActuel, ...devisChoix];
+  }, [devisActuel, devisChoix]);
+  const client = devisActuel?.logo_client || rapport?.logo_client;
 
   const ajouter = async (catalogueId) => {
     await axios.post(`/api/rapports-bpu/${id}/lignes/`, { catalogue_id: catalogueId });
@@ -100,7 +135,7 @@ const RapportBpuFiche = ({ user }) => {
     setMessage("");
     const corps = { libelle: rapport.libelle, date: rapport.date };
     if (staff) {
-      corps.devis = rapport.devis || null;
+      corps.devis = devisIdRef.current;
       corps.logos = rapport.logos || [];
     }
     try {
@@ -118,12 +153,56 @@ const RapportBpuFiche = ({ user }) => {
   const generer = async () => {
     setErreur("");
     setMessage("");
+    setGeneration(true);
+    const avecDevis = Boolean(devisIdRef.current);
     try {
+      const sauve = await axios.patch(`/api/rapports-bpu/${id}/`, {
+        libelle: rapport.libelle,
+        date: rapport.date,
+        devis: devisIdRef.current,
+        logos: rapport.logos || [],
+      });
+      setRapport(sauve.data);
+      if (sauve.data.pdf_generation?.success) {
+        setMessage(avecDevis ? "PDF déposé dans le Drive, devis compris." : "PDF du rapport généré.");
+        return;
+      }
+      if (sauve.data.pdf_generation && !sauve.data.pdf_generation.success) {
+        setErreur(sauve.data.pdf_generation.error || "Le PDF n'a pas pu être généré.");
+        return;
+      }
       const res = await axios.post(`/api/rapports-bpu/${id}/generer-pdf/`);
       setRapport(res.data.rapport);
-      setMessage("PDF déposé dans le Drive.");
+      setMessage(avecDevis ? "PDF déposé dans le Drive, devis compris." : "PDF du rapport généré.");
     } catch (e) {
       setErreur(e.response?.data?.error || "Génération impossible.");
+    } finally {
+      setGeneration(false);
+    }
+  };
+
+  const ajouterLogo = async () => {
+    if (!logoFichier) return;
+    setErreur("");
+    const form = new FormData();
+    form.append("fichier", logoFichier);
+    form.append("nom", logoNom);
+    try {
+      const res = await axios.post("/api/logos-rapport-bpu/", form);
+      const logo = res.data;
+      setLogos((liste) => [logo, ...liste.filter((item) => item.id !== logo.id)]);
+      setRapport((actuel) => {
+        const choisis = actuel.logos || [];
+        if (choisis.some((item) => item.s3_key === logo.s3_key) || choisis.length >= 3) return actuel;
+        return {
+          ...actuel,
+          logos: [...choisis, { s3_key: logo.s3_key, nom: logo.nom, source: "bibliotheque" }],
+        };
+      });
+      setLogoNom("");
+      setLogoFichier(null);
+    } catch (e) {
+      setErreur(e.response?.data?.error || "Le logo n'a pas pu être ajouté.");
     }
   };
 
@@ -167,52 +246,108 @@ const RapportBpuFiche = ({ user }) => {
       {staff && (
         <Paper sx={{ p: 2 }}>
           <Typography fontWeight={700} sx={{ mb: 1 }}>Devis</Typography>
-          <TextField
-            select
+          <Autocomplete
             fullWidth
-            SelectProps={{ native: true }}
-            value={rapport.devis ? String(rapport.devis) : ""}
-            onChange={(e) => setRapport({ ...rapport, devis: e.target.value ? Number(e.target.value) : null })}
-          >
-            <option value="">Aucun devis</option>
-            {rapport.devis && !devisChoix.some((d) => d.id === rapport.devis) && (
-              <option value={rapport.devis}>{rapport.devis_numero} — {rapport.chantier_nom}</option>
+            autoHighlight
+            clearOnEscape
+            clearOnBlur={false}
+            options={devisOptions}
+            value={devisActuel}
+            onInputChange={(_, valeur, raison) => {
+              if (raison === "input" || raison === "clear") setDevisSaisie(valeur);
+            }}
+            onChange={(_, valeur, raison) => {
+              if (raison === "blur") return;
+              const devisId = valeur ? valeur.id : null;
+              devisIdRef.current = devisId;
+              setRapport((actuel) => (actuel ? { ...actuel, devis: devisId } : actuel));
+            }}
+            getOptionLabel={(d) => (d ? `${d.numero} — ${d.chantier_nom}` : "")}
+            isOptionEqualToValue={(a, b) => a?.id === b?.id}
+            noOptionsText="Aucun devis correspondant"
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Devis"
+                placeholder="Numéro ou nom du chantier"
+              />
             )}
-            {devisChoix.map((d) => (
-              <option key={d.id} value={d.id}>{d.numero} — {d.chantier_nom}</option>
-            ))}
-          </TextField>
+            slotProps={{ listbox: { sx: { maxHeight: 320 } } }}
+          />
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            Un devis ne peut avoir qu'un seul rapport. L'enregistrement avec un nouveau devis assemble le devis et le rapport dans un seul PDF.
+            Un devis ne peut avoir qu'un seul rapport. Le PDF peut être généré sans devis. Quand un devis est lié, la régénération le place devant le rapport.
           </Typography>
         </Paper>
       )}
 
       {staff && (
         <Paper sx={{ p: 2 }}>
-          <Typography fontWeight={700} sx={{ mb: 1 }}>Logos (3 maximum)</Typography>
-          {client && (
-            <Box sx={{ display: "flex", alignItems: "center" }}>
+          <Typography fontWeight={700} sx={{ mb: 0.5 }}>Logos (3 maximum)</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+            Cochez jusqu'à trois logos. Ceux de la bibliothèque sont réutilisables. Le logo client vient de la société du devis.
+          </Typography>
+          {client ? (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <Checkbox
                 checked={clesChoisies.has(client.s3_key)}
                 onChange={() => basculerLogo({ ...client, source: "client" })}
               />
+              {client.url && (
+                <Box component="img" src={client.url} alt="" sx={{ height: 36, objectFit: "contain" }} />
+              )}
               <Typography>Logo client — {client.nom}</Typography>
             </Box>
+          ) : (
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              {rapport.devis
+                ? "La société de ce devis n'a pas de logo."
+                : "Choisissez un devis pour proposer son logo, s'il est enregistré sur la société."}
+            </Typography>
           )}
           {logos.map((logo) => (
-            <Box key={logo.id} sx={{ display: "flex", alignItems: "center" }}>
+            <Box key={logo.id} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <Checkbox checked={clesChoisies.has(logo.s3_key)} onChange={() => basculerLogo(logo)} />
+              {logo.url && (
+                <Box component="img" src={logo.url} alt="" sx={{ height: 36, objectFit: "contain" }} />
+              )}
               <Typography>{logo.nom}{logo.par_defaut ? " (par défaut)" : ""}</Typography>
             </Box>
           ))}
+          {logos.length === 0 && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              La bibliothèque est vide.
+            </Typography>
+          )}
+          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center", mt: 2 }}>
+            <TextField
+              size="small"
+              label="Nom du logo"
+              value={logoNom}
+              onChange={(e) => setLogoNom(e.target.value)}
+            />
+            <Button variant="outlined" component="label">
+              Choisir une image
+              <input
+                hidden
+                type="file"
+                accept="image/*"
+                onChange={(e) => setLogoFichier(e.target.files?.[0] || null)}
+              />
+            </Button>
+            <Typography variant="body2">{logoFichier?.name || "Aucun fichier"}</Typography>
+            <Button variant="contained" disabled={!logoFichier} onClick={ajouterLogo}>
+              Ajouter à la bibliothèque
+            </Button>
+          </Box>
         </Paper>
       )}
 
       <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
         <Button variant="contained" onClick={enregistrer}>Enregistrer</Button>
         {staff && (
-          <Button variant="outlined" onClick={generer} disabled={!rapport.devis}>Régénérer le PDF</Button>
+          <Button variant="outlined" onClick={generer} disabled={generation}>
+            {generation ? "Génération…" : rapport.pdf_url ? "Régénérer le PDF" : "Générer le PDF"}
+          </Button>
         )}
         {rapport.pdf_url && (
           <Button href={rapport.pdf_url} target="_blank" rel="noreferrer">Ouvrir le PDF</Button>

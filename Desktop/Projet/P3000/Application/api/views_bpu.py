@@ -366,8 +366,8 @@ class RapportBpuViewSet(viewsets.ModelViewSet):
             .order_by("-id")
         )
         texte = (request.query_params.get("q") or "").strip()
-        if texte:
-            qs = qs.filter(Q(numero__icontains=texte) | Q(chantier__chantier_name__icontains=texte))
+        for token in texte.split():
+            qs = qs.filter(Q(numero__icontains=token) | Q(chantier__chantier_name__icontains=token))
         resultats = []
         for devis in qs[:40]:
             client = logo_client_devis(devis)
