@@ -10,7 +10,11 @@ import {
   Box,
   Button,
   Checkbox,
+  FormControl,
   IconButton,
+  InputLabel,
+  MenuItem,
+  Select,
   TextField,
   Typography,
 } from "@mui/material";
@@ -19,6 +23,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { userHasAppAdminAccess } from "../../hooks/useAuth";
 import { ChampRecherche, Pastille, bpu, boutonContourSurBleuSx, boutonSurBleuSx, carteSx, euro, grouper, lisible } from "./bpuUi";
+import RecadrageLogoBpu, { lireImagePourRecadrage } from "./RecadrageLogoBpu";
 
 const boutonSx = {
   borderRadius: "12px",
@@ -37,9 +42,12 @@ const RapportBpuFiche = ({ user }) => {
   const [resultats, setResultats] = useState([]);
   const [devisChoix, setDevisChoix] = useState([]);
   const [devisSaisie, setDevisSaisie] = useState("");
+  const [agents, setAgents] = useState([]);
   const [logos, setLogos] = useState([]);
   const [logoNom, setLogoNom] = useState("");
   const [logoFichier, setLogoFichier] = useState(null);
+  const [logoApercu, setLogoApercu] = useState("");
+  const [imageRecadrage, setImageRecadrage] = useState("");
   const [message, setMessage] = useState("");
   const [erreur, setErreur] = useState("");
   const [generation, setGeneration] = useState(false);
@@ -53,6 +61,13 @@ const RapportBpuFiche = ({ user }) => {
   useEffect(() => {
     charger().catch(() => setErreur("Rapport introuvable."));
   }, [id]);
+
+  useEffect(() => {
+    axios
+      .get("/api/rapports-bpu/agents/")
+      .then((res) => setAgents(res.data || []))
+      .catch(() => setAgents([]));
+  }, []);
 
   useEffect(() => {
     devisIdRef.current = rapport?.devis ?? null;
@@ -93,6 +108,27 @@ const RapportBpuFiche = ({ user }) => {
   }, [recherche]);
 
   const groupesRecherche = useMemo(() => grouper(resultats), [resultats]);
+  const choixAgents = useMemo(() => {
+    const liste = [...agents];
+    if (rapport?.auteur && !liste.some((agent) => agent.id === rapport.auteur)) {
+      liste.unshift({ id: rapport.auteur, nom: rapport.auteur_nom || "Agent actuel" });
+    }
+    return liste;
+  }, [agents, rapport]);
+
+  const changerAgent = async (auteur) => {
+    setErreur("");
+    setMessage("");
+    const choisi = choixAgents.find((agent) => agent.id === auteur);
+    setRapport((actuel) => (actuel ? { ...actuel, auteur, auteur_nom: choisi?.nom || "" } : actuel));
+    try {
+      const res = await axios.patch(`/api/rapports-bpu/${id}/`, { auteur });
+      setRapport(res.data);
+    } catch (e) {
+      setErreur(e.response?.data?.error || "L'agent n'a pas pu être modifié.");
+      charger().catch(() => {});
+    }
+  };
   const clesChoisies = new Set((rapport?.logos || []).map((l) => l.s3_key));
   const devisActuel = useMemo(() => {
     if (!rapport?.devis) return null;
@@ -137,7 +173,7 @@ const RapportBpuFiche = ({ user }) => {
   const enregistrer = async () => {
     setErreur("");
     setMessage("");
-    const corps = { libelle: rapport.libelle, date: rapport.date };
+    const corps = { libelle: rapport.libelle, date: rapport.date, auteur: rapport.auteur || null };
     if (staff) {
       corps.devis = devisIdRef.current;
       corps.logos = rapport.logos || [];
@@ -163,6 +199,7 @@ const RapportBpuFiche = ({ user }) => {
       const sauve = await axios.patch(`/api/rapports-bpu/${id}/`, {
         libelle: rapport.libelle,
         date: rapport.date,
+        auteur: rapport.auteur || null,
         devis: devisIdRef.current,
         logos: rapport.logos || [],
       });
@@ -185,6 +222,15 @@ const RapportBpuFiche = ({ user }) => {
     }
   };
 
+  const appliquerCadrage = (fichier) => {
+    setLogoFichier(fichier);
+    setLogoApercu((ancien) => {
+      if (ancien) URL.revokeObjectURL(ancien);
+      return URL.createObjectURL(fichier);
+    });
+    setImageRecadrage("");
+  };
+
   const ajouterLogo = async () => {
     if (!logoFichier) return;
     setErreur("");
@@ -205,6 +251,10 @@ const RapportBpuFiche = ({ user }) => {
       });
       setLogoNom("");
       setLogoFichier(null);
+      setLogoApercu((ancien) => {
+        if (ancien) URL.revokeObjectURL(ancien);
+        return "";
+      });
     } catch (e) {
       setErreur(e.response?.data?.error || "Le logo n'a pas pu être ajouté.");
     }
@@ -254,6 +304,7 @@ const RapportBpuFiche = ({ user }) => {
             </Typography>
             <Box sx={{ display: "flex", gap: 0.75, mt: 1, flexWrap: "wrap" }}>
               <Pastille tone="verre">{(rapport.lignes || []).length} prestation{(rapport.lignes || []).length > 1 ? "s" : ""}</Pastille>
+              {rapport.auteur_nom && <Pastille tone="verre">{rapport.auteur_nom}</Pastille>}
               <Pastille tone="verre">
                 <Box component="span" sx={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis" }}>
                   {rapport.devis_numero || "Sans devis"}
@@ -310,6 +361,19 @@ const RapportBpuFiche = ({ user }) => {
               InputLabelProps={{ shrink: true }}
               fullWidth
             />
+            <FormControl fullWidth>
+              <InputLabel id="agent-rapport">Agent</InputLabel>
+              <Select
+                labelId="agent-rapport"
+                label="Agent"
+                value={rapport.auteur ? String(rapport.auteur) : ""}
+                onChange={(e) => changerAgent(e.target.value ? Number(e.target.value) : null)}
+              >
+                {choixAgents.map((agent) => (
+                  <MenuItem key={agent.id} value={String(agent.id)}>{agent.nom}</MenuItem>
+                ))}
+              </Select>
+            </FormControl>
           </Box>
 
           {staff && (
@@ -424,10 +488,17 @@ const RapportBpuFiche = ({ user }) => {
                   hidden
                   type="file"
                   accept="image/*"
-                  onChange={(e) => setLogoFichier(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    lireImagePourRecadrage(e.target.files?.[0], setImageRecadrage);
+                    e.target.value = "";
+                  }}
                 />
               </Button>
-              <Typography sx={{ color: bpu.muted, fontSize: "0.85rem" }}>{logoFichier?.name || "Aucun fichier"}</Typography>
+              {logoApercu ? (
+                <Box component="img" src={logoApercu} alt="" sx={{ height: 36, maxWidth: 72, objectFit: "contain" }} />
+              ) : (
+                <Typography sx={{ color: bpu.muted, fontSize: "0.85rem" }}>Aucun fichier</Typography>
+              )}
               <Button variant="contained" disabled={!logoFichier} onClick={ajouterLogo} sx={{ ...boutonSx, bgcolor: bpu.blue, "&:hover": { bgcolor: bpu.blueDeep } }}>
                 Ajouter à la bibliothèque
               </Button>
@@ -543,6 +614,12 @@ const RapportBpuFiche = ({ user }) => {
           </Box>
         </Box>
       </Box>
+      <RecadrageLogoBpu
+        image={imageRecadrage}
+        ouvert={Boolean(imageRecadrage)}
+        onFermer={() => setImageRecadrage("")}
+        onValider={appliquerCadrage}
+      />
     </Box>
   );
 };

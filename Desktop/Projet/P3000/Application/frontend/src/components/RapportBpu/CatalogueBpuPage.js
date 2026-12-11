@@ -30,6 +30,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import axios from "axios";
 import React, { useEffect, useMemo, useState } from "react";
 import { Bandeau, ChampRecherche, EtatVide, Pastille, bpu, boutonSurBleuSx, carteSx, euro, lisible } from "./bpuUi";
+import RecadrageLogoBpu, { lireImagePourRecadrage } from "./RecadrageLogoBpu";
 
 const VIDE = {
   code: "",
@@ -74,6 +75,8 @@ const CatalogueBpuPage = () => {
   const [erreur, setErreur] = useState("");
   const [logoNom, setLogoNom] = useState("");
   const [logoFichier, setLogoFichier] = useState(null);
+  const [logoApercu, setLogoApercu] = useState("");
+  const [imageRecadrage, setImageRecadrage] = useState("");
   const [logoDefaut, setLogoDefaut] = useState(false);
   const [ajoutLogo, setAjoutLogo] = useState(false);
 
@@ -143,6 +146,19 @@ const CatalogueBpuPage = () => {
     await charger();
   };
 
+  const choisirLogo = (fichier) => {
+    lireImagePourRecadrage(fichier, setImageRecadrage);
+  };
+
+  const appliquerCadrage = (fichier) => {
+    setLogoFichier(fichier);
+    setLogoApercu((ancien) => {
+      if (ancien) URL.revokeObjectURL(ancien);
+      return URL.createObjectURL(fichier);
+    });
+    setImageRecadrage("");
+  };
+
   const envoyerLogo = async () => {
     if (!logoFichier) return;
     const form = new FormData();
@@ -152,6 +168,10 @@ const CatalogueBpuPage = () => {
     await axios.post("/api/logos-rapport-bpu/", form);
     setLogoNom("");
     setLogoFichier(null);
+    setLogoApercu((ancien) => {
+      if (ancien) URL.revokeObjectURL(ancien);
+      return "";
+    });
     setLogoDefaut(false);
     setAjoutLogo(false);
     await charger();
@@ -259,9 +279,13 @@ const CatalogueBpuPage = () => {
                 <TextField label="Nom" value={logoNom} onChange={(e) => setLogoNom(e.target.value)} size="small" />
                 <Button variant="outlined" component="label" sx={{ borderRadius: "10px", textTransform: "none", fontWeight: 700 }}>
                   Choisir une image
-                  <input hidden type="file" accept="image/*" onChange={(e) => setLogoFichier(e.target.files?.[0] || null)} />
+                  <input hidden type="file" accept="image/*" onChange={(e) => { choisirLogo(e.target.files?.[0]); e.target.value = ""; }} />
                 </Button>
-                <Typography sx={{ color: bpu.muted, fontSize: "0.85rem" }}>{logoFichier?.name || "Aucun fichier"}</Typography>
+                {logoApercu ? (
+                  <Box component="img" src={logoApercu} alt="" sx={{ height: 36, maxWidth: 72, objectFit: "contain" }} />
+                ) : (
+                  <Typography sx={{ color: bpu.muted, fontSize: "0.85rem" }}>Aucun fichier</Typography>
+                )}
                 <FormControlLabel
                   control={<Checkbox checked={logoDefaut} onChange={(e) => setLogoDefaut(e.target.checked)} />}
                   label="Par défaut"
@@ -438,6 +462,12 @@ const CatalogueBpuPage = () => {
           </Button>
         </DialogActions>
       </Dialog>
+      <RecadrageLogoBpu
+        image={imageRecadrage}
+        ouvert={Boolean(imageRecadrage)}
+        onFermer={() => setImageRecadrage("")}
+        onValider={appliquerCadrage}
+      />
     </Box>
   );
 };

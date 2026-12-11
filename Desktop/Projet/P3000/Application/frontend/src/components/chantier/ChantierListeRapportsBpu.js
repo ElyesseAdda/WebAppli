@@ -86,6 +86,7 @@ const ChantierListeRapportsBpu = ({ chantierData }) => {
             </Typography>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mt: 0.75 }}>
               <Pastille tone="ink">{dateFr(rapport.date)}</Pastille>
+              {rapport.auteur_nom && <Pastille tone="mute">{rapport.auteur_nom}</Pastille>}
               <Pastille tone="mute">{rapport.nb_lignes || 0} prestation{(rapport.nb_lignes || 0) > 1 ? "s" : ""}</Pastille>
               <Pastille tone={rapport.pdf_url ? "blue" : "mute"}>
                 {rapport.pdf_url ? "Ouvrir le PDF" : "PDF pas encore généré"}

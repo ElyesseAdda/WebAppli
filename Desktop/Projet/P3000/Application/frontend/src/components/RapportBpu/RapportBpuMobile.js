@@ -2,7 +2,7 @@ import AddIcon from "@mui/icons-material/Add";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import RemoveIcon from "@mui/icons-material/Remove";
-import { Box, Button, IconButton, Snackbar, TextField, Typography } from "@mui/material";
+import { Box, Button, FormControl, IconButton, InputLabel, MenuItem, Select, Snackbar, TextField, Typography } from "@mui/material";
 import axios from "axios";
 import React, { useEffect, useMemo, useState } from "react";
 import { ChampRecherche, EtatVide, Pastille, bpu, carteSx, dateFr, grouper, lisible } from "./bpuUi";
@@ -17,6 +17,7 @@ const RapportBpuMobile = () => {
   const [onglet, setOnglet] = useState("ajouter");
   const [toast, setToast] = useState("");
   const [attente, setAttente] = useState(false);
+  const [agents, setAgents] = useState([]);
 
   const chargerListe = async () => {
     const res = await axios.get("/api/rapports-bpu/");
@@ -35,6 +36,10 @@ const RapportBpuMobile = () => {
     setResultats([]);
     setOnglet("ajouter");
   };
+
+  useEffect(() => {
+    axios.get("/api/rapports-bpu/agents/").then((res) => setAgents(res.data || [])).catch(() => {});
+  }, []);
 
   useEffect(() => {
     chargerListe()
@@ -94,6 +99,18 @@ const RapportBpuMobile = () => {
   const retirer = async (ligne) => {
     await axios.delete(`/api/rapports-bpu/${rapport.id}/lignes/${ligne.id}/`);
     await recharger(rapport.id);
+  };
+
+  const changerAgent = async (auteur) => {
+    const choisi = agents.find((agent) => agent.id === auteur);
+    setRapport((actuel) => (actuel ? { ...actuel, auteur, auteur_nom: choisi?.nom || "" } : actuel));
+    try {
+      const res = await axios.patch(`/api/rapports-bpu/${rapport.id}/`, { auteur });
+      setRapport(res.data);
+    } catch {
+      setErreur("L'agent n'a pas pu être modifié.");
+      recharger(rapport.id);
+    }
   };
 
   const sauverTitre = async () => {
@@ -168,6 +185,9 @@ const RapportBpuMobile = () => {
                 <Typography sx={{ color: bpu.ink, fontWeight: 800, fontSize: "1.12rem" }}>
                   {item.libelle || `Rapport du ${dateFr(item.date)}`}
                 </Typography>
+                {item.auteur_nom && (
+                  <Typography sx={{ color: bpu.muted, mt: 0.35, fontSize: "0.88rem" }}>{item.auteur_nom}</Typography>
+                )}
                 {(item.devis_numero || item.chantier_nom) && (
                   <Typography sx={{ color: bpu.muted, mt: 0.4, fontSize: "0.9rem" }}>
                     {[item.devis_numero, item.chantier_nom].filter(Boolean).join(" · ")}
@@ -190,7 +210,12 @@ const RapportBpuMobile = () => {
             >
               <ArrowBackIcon />
             </IconButton>
-            <Typography sx={{ fontWeight: 800, color: bpu.ink, fontSize: "1.15rem" }}>Rapport</Typography>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontWeight: 800, color: bpu.ink, fontSize: "1.15rem" }}>Rapport</Typography>
+              {rapport.auteur_nom && (
+                <Typography sx={{ color: bpu.muted, fontSize: "0.82rem" }}>{rapport.auteur_nom}</Typography>
+              )}
+            </Box>
           </Box>
 
           <TextField
@@ -201,6 +226,23 @@ const RapportBpuMobile = () => {
             onBlur={sauverTitre}
             sx={{ mb: 1.5, "& .MuiOutlinedInput-root": { bgcolor: "#fff", borderRadius: "14px" } }}
           />
+          <FormControl fullWidth sx={{ mb: 1.5 }}>
+            <InputLabel id="agent-rapport-mobile">Agent</InputLabel>
+            <Select
+              labelId="agent-rapport-mobile"
+              label="Agent"
+              value={rapport.auteur ? String(rapport.auteur) : ""}
+              onChange={(e) => changerAgent(e.target.value ? Number(e.target.value) : null)}
+              sx={{ bgcolor: "#fff", borderRadius: "14px" }}
+            >
+              {(rapport.auteur && !agents.some((agent) => agent.id === rapport.auteur)
+                ? [{ id: rapport.auteur, nom: rapport.auteur_nom || "Agent actuel" }, ...agents]
+                : agents
+              ).map((agent) => (
+                <MenuItem key={agent.id} value={String(agent.id)}>{agent.nom}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
 
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0.75, p: 0.5, mb: 1.5, bgcolor: "#e7eef6", borderRadius: "14px" }}>
             {[

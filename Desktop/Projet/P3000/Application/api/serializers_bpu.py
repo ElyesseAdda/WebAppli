@@ -193,6 +193,7 @@ class RapportBpuAgentSerializer(RapportBpuSerializer):
             "id",
             "date",
             "libelle",
+            "auteur",
             "auteur_nom",
             "devis",
             "devis_numero",

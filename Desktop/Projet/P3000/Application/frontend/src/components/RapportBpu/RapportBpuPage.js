@@ -44,7 +44,7 @@ const RapportBpuPage = () => {
     const q = filtre.trim().toLowerCase();
     if (!q) return rapports;
     return rapports.filter((rapport) =>
-      [rapport.libelle, rapport.date, rapport.devis_numero, rapport.chantier_nom]
+      [rapport.libelle, rapport.date, rapport.devis_numero, rapport.chantier_nom, rapport.auteur_nom]
         .join(" ")
         .toLowerCase()
         .includes(q)
@@ -154,6 +154,7 @@ const RapportBpuPage = () => {
                         {rapport.devis_numero || "Sans devis"}
                       </Box>
                     </Pastille>
+                    {rapport.auteur_nom && <Pastille tone="mute">{rapport.auteur_nom}</Pastille>}
                     {rapport.chantier_nom && <Pastille tone="mute">{rapport.chantier_nom}</Pastille>}
                     <Pastille tone="mute">
                       {rapport.nb_lignes || 0} prestation{(rapport.nb_lignes || 0) > 1 ? "s" : ""}

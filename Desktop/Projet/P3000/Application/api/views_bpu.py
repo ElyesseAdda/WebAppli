@@ -3,6 +3,7 @@
 import uuid
 from decimal import Decimal, InvalidOperation
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.db.models import Count, Max, Q
 from rest_framework import status, viewsets
@@ -24,6 +25,13 @@ from .serializers_bpu import (
     RapportBpuSerializer,
     logo_client_devis,
 )
+
+
+def nom_compte(user):
+    if not user:
+        return ""
+    nom = (user.get_full_name() or "").strip()
+    return nom or user.username
 
 
 def est_staff(user):
@@ -312,6 +320,15 @@ class RapportBpuViewSet(viewsets.ModelViewSet):
             champs["libelle"] = request.data.get("libelle") or ""
         if "date" in request.data and request.data.get("date"):
             champs["date"] = request.data.get("date")
+        if "auteur" in request.data:
+            auteur_id = request.data.get("auteur")
+            if auteur_id in ("", None):
+                champs["auteur"] = None
+            else:
+                try:
+                    champs["auteur"] = get_user_model().objects.get(pk=auteur_id, is_active=True)
+                except get_user_model().DoesNotExist:
+                    return Response({"error": "Agent introuvable."}, status=400)
         generer = False
         if est_staff(request.user):
             if "devis" in request.data:
@@ -360,6 +377,16 @@ class RapportBpuViewSet(viewsets.ModelViewSet):
                 status=403,
             )
         return super().destroy(request, *args, **kwargs)
+
+    @action(detail=False, methods=["get"], url_path="agents")
+    def agents(self, request):
+        refus = _refuser_si_pas_rapport(request)
+        if refus:
+            return refus
+        comptes = get_user_model().objects.filter(is_active=True).order_by(
+            "last_name", "first_name", "username"
+        )
+        return Response([{"id": compte.id, "nom": nom_compte(compte)} for compte in comptes])
 
     @action(detail=False, methods=["get"], url_path="devis-disponibles")
     def devis_disponibles(self, request):
