@@ -66,5 +66,12 @@
     
     <script src="{% react_static 'main.js' %}"></script>
     {% endif %}
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/sw.js");
+        });
+      }
+    </script>
   </body>
 </html>

@@ -52,6 +52,7 @@ import {
 import { Navigate } from "react-router-dom";
 import axios from "../utils/axios";
 import { useAuth, userHasAppAdminAccess } from "../hooks/useAuth";
+import TutoApplicationMobile from "./TutoApplicationMobile";
 
 const TAB_USERS = 0;
 const TAB_EMETTEURS = 1;
@@ -89,6 +90,7 @@ const UsersManagement = () => {
     phone_Number: "",
   });
 
+  const [tutoOuvert, setTutoOuvert] = useState(false);
   const [mobileAccessDialogOpen, setMobileAccessDialogOpen] = useState(false);
   const [mobileAccessUser, setMobileAccessUser] = useState(null);
   const [mobileAccessLoading, setMobileAccessLoading] = useState(false);
@@ -460,11 +462,6 @@ const UsersManagement = () => {
     fn(row);
   };
 
-  const helpTooltipText =
-    "Comptes : activer ou désactiver, réinitialiser le mot de passe, gérer le rôle administrateur (menu latéral Admin). " +
-    "Les comptes superutilisateur ne sont pas modifiables ici. " +
-    "Sans droit superuser, vous ne gérez que les utilisateurs sans rôle administrateur.";
-
   if (!currentUser) {
     return null;
   }
@@ -483,11 +480,14 @@ const UsersManagement = () => {
             Comptes applicatifs et émetteurs des bons de commande.
           </Typography>
         </Box>
-        <Tooltip title={helpTooltipText} placement="left" arrow enterTouchDelay={0}>
-          <IconButton aria-label="Aide sur cette page" size="small" sx={{ mt: 0.5 }}>
-            <InfoOutlinedIcon />
-          </IconButton>
-        </Tooltip>
+        <IconButton
+          aria-label="Aide sur cette page"
+          size="small"
+          sx={{ mt: 0.5 }}
+          onClick={() => setTutoOuvert(true)}
+        >
+          <InfoOutlinedIcon />
+        </IconButton>
       </Stack>
 
       <Paper elevation={0} variant="outlined" sx={{ borderRadius: 1, overflow: "hidden" }}>
@@ -901,6 +901,8 @@ const UsersManagement = () => {
           </>
         )}
       </Menu>
+
+      <TutoApplicationMobile open={tutoOuvert} onClose={() => setTutoOuvert(false)} />
 
       <Dialog open={mobileAccessDialogOpen} onClose={closeMobileAccessDialog} maxWidth="xs" fullWidth>
         <DialogTitle>
