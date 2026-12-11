@@ -20,6 +20,14 @@ const SECTIONS = [
     route: "/rapports-mobile",
     gradient: "linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)",
   },
+  {
+    key: "can_access_rapports_bpu",
+    label: "Rapport BPU",
+    description: "Prestations réalisées",
+    icon: RapportsIcon,
+    route: "/rapports-bpu-mobile",
+    gradient: "linear-gradient(135deg, #0d47a1 0%, #26c6da 100%)",
+  },
   ...(DISTRIBUTEURS_NAV?.showInMobileHome
     ? [
         {
@@ -175,7 +183,7 @@ const MobileHomePage = () => {
             const Icon = section.icon;
             return (
               <Paper
-                key={section.key}
+                key={section.route}
                 elevation={0}
                 onClick={() => openSection(section, navigate)}
                 sx={{

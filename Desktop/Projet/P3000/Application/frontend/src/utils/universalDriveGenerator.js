@@ -6,6 +6,14 @@
 import axios from "axios";
 import { normalizeFilename } from '../components/DriveV2/services/pathNormalizationService';
 import { formatAvenantNumero } from './formatAvenantNumero';
+import { requestDriveDestination } from './driveDestinationPrompt';
+
+const BACKEND_DOCUMENT_TYPES = {
+  devis_chantier: "devis_marche",
+  devis_travaux: "devis_marche",
+  devis_marche: "devis_marche",
+  devis_normal: "devis_travaux",
+};
 
 // Configuration de base
 const API_BASE_URL =
@@ -212,6 +220,33 @@ export const generatePDFDrive = async (
       );
     }
 
+    if (!forceReplace && !data?.skipDriveDestination) {
+      const previewParams = {
+        document_type: BACKEND_DOCUMENT_TYPES[documentType] || documentType,
+        ...buildApiParams(documentType, data),
+      };
+      delete previewParams.custom_path_is_full;
+
+      const choice = await requestDriveDestination({
+        documentLabel: documentConfig.displayName,
+        documentName: documentConfig.getDisplayName
+          ? documentConfig.getDisplayName(data)
+          : "",
+        previewParams,
+      });
+
+      if (!choice || choice.cancelled) {
+        return { success: false, cancelled: true };
+      }
+      if (choice.mode === "custom") {
+        data = {
+          ...data,
+          customPath: choice.path,
+          customPathIsFull: true,
+        };
+      }
+    }
+
     // 3. Affichage de la notification de chargement
     const loadingMessage = documentConfig.getLoadingMessage
       ? documentConfig.getLoadingMessage(data)
@@ -284,6 +319,9 @@ const buildApiParams = (documentType, data) => {
     }
     if (data.customPath) {
       params.custom_path = data.customPath;
+    }
+    if (data.customPathIsFull) {
+      params.custom_path_is_full = "true";
     }
     return params;
   };
@@ -435,6 +473,8 @@ const handleConflict = (documentType, data, responseData, callbacks) => {
     ...(responseData.numero_certificat && { numeroCertificat: responseData.numero_certificat }),
     ...(responseData.mois && { mois: responseData.mois }),
     ...(responseData.annee && { annee: responseData.annee }),
+    ...(data.customPath ? { customPath: data.customPath } : {}),
+    ...(data.customPathIsFull ? { customPathIsFull: true } : {}),
   };
 
   // Émettre l'événement pour ouvrir le modal de conflit
@@ -504,6 +544,8 @@ const handleConflictFromError = (documentType, data, error, callbacks) => {
     ...(errorResponse.chantier_name && { chantierName: errorResponse.chantier_name }),
     ...(errorResponse.situation_id && { situationId: errorResponse.situation_id }),
     ...(errorResponse.numero_situation && { numeroSituation: errorResponse.numero_situation }),
+    ...(mergedData.customPath ? { customPath: mergedData.customPath } : {}),
+    ...(mergedData.customPathIsFull ? { customPathIsFull: true } : {}),
   };
 
   // Émettre l'événement pour ouvrir le modal de conflit

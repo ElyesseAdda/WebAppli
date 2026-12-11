@@ -111,6 +111,10 @@ const SlideBar = ({ toggleSidebar, isSidebarVisible, user, onOpenBonCommande, on
               { label: "Liste facture", to: "/ListeFactures" },
               { label: "Liste Bon de Commande", to: "/ListeBonCommande" },
               { label: "Rapports d'intervention", to: "/RapportsIntervention" },
+              { label: "Rapports BPU", to: "/RapportsBpu" },
+              ...(user?.is_superuser || user?.is_staff
+                ? [{ label: "Catalogue BPU", to: "/CatalogueBpu" }]
+                : []),
             ],
           },
           {

@@ -28,6 +28,7 @@ def _get_mobile_access(user):
     if user.is_superuser or user.is_staff:
         return {
             'can_access_rapports': True,
+            'can_access_rapports_bpu': True,
             'can_access_distributeur': True,
             'can_access_drive': True,
         }
@@ -35,6 +36,7 @@ def _get_mobile_access(user):
         access = user.mobile_access
         return {
             'can_access_rapports': access.can_access_rapports,
+            'can_access_rapports_bpu': access.can_access_rapports_bpu,
             'can_access_distributeur': access.can_access_distributeur,
             'can_access_drive': access.can_access_drive,
         }
@@ -42,6 +44,7 @@ def _get_mobile_access(user):
         UserMobileAccess.objects.get_or_create(user=user)
         return {
             'can_access_rapports': False,
+            'can_access_rapports_bpu': False,
             'can_access_distributeur': False,
             'can_access_drive': False,
         }
@@ -531,6 +534,7 @@ def update_user_mobile_access_view(request, user_id):
             'user_id': target_user.id,
             'mobile_access': {
                 'can_access_rapports': access.can_access_rapports,
+                'can_access_rapports_bpu': access.can_access_rapports_bpu,
                 'can_access_distributeur': access.can_access_distributeur,
                 'can_access_drive': access.can_access_drive,
             }
@@ -543,6 +547,8 @@ def update_user_mobile_access_view(request, user_id):
 
     if 'can_access_rapports' in data:
         access.can_access_rapports = bool(data['can_access_rapports'])
+    if 'can_access_rapports_bpu' in data:
+        access.can_access_rapports_bpu = bool(data['can_access_rapports_bpu'])
     if 'can_access_distributeur' in data:
         access.can_access_distributeur = bool(data['can_access_distributeur'])
     if 'can_access_drive' in data:
@@ -554,6 +560,7 @@ def update_user_mobile_access_view(request, user_id):
         'message': 'Droits mobiles mis à jour',
         'mobile_access': {
             'can_access_rapports': access.can_access_rapports,
+            'can_access_rapports_bpu': access.can_access_rapports_bpu,
             'can_access_distributeur': access.can_access_distributeur,
             'can_access_drive': access.can_access_drive,
         }

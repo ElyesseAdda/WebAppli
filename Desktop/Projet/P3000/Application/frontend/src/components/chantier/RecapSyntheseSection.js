@@ -100,7 +100,9 @@ const StatCard = ({
         },
         montantCoutVisible(costBreakdown.sous_traitant) && {
           label: "Sous-traitant",
-          tip: "Sous-traitance déjà réglée.",
+          tip:
+            costBreakdown.sous_traitant_tip ||
+            "Sous-traitance déjà réglée.",
           value: Number(costBreakdown.sous_traitant),
           lineColor: COL_ST,
           Icon: HandshakeOutlinedIcon,
@@ -731,7 +733,13 @@ const RecapSyntheseSection = ({
 
   const total_materiel = Number(paye.materiel?.total || 0);
   const total_main_oeuvre = Number(paye.main_oeuvre?.total || 0);
-  const total_sous_traitant = Number(paye.sous_traitant?.total || 0);
+  const total_sous_traitant_paye = Number(paye.sous_traitant?.total || 0);
+  // Vue mensuelle : montants déjà payés.
+  // Vue globale : montants des factures (déjà payé + solde des factures non soldées).
+  // Les contrats et avenants ne sont pas ajoutés tant qu'ils ne sont pas facturés.
+  const total_sous_traitant = global
+    ? total_sous_traitant_paye + Number(data.sorties?.reste_a_payer?.sous_traitant?.total || 0)
+    : total_sous_traitant_paye;
   const cout_chantier = total_main_oeuvre + total_sous_traitant + total_materiel;
 
   const cumulCout = data.cout_chantier_cumul_jusqua_fin_mois;
@@ -975,7 +983,10 @@ const RecapSyntheseSection = ({
       costBreakdown: {
         main_oeuvre: paye.main_oeuvre?.total,
         materiel: paye.materiel?.total,
-        sous_traitant: paye.sous_traitant?.total,
+        sous_traitant: total_sous_traitant,
+        sous_traitant_tip: global
+          ? "Montants des factures sous-traitant : déjà payé et solde restant sur facture."
+          : "Sous-traitance déjà réglée.",
       },
     },
     {

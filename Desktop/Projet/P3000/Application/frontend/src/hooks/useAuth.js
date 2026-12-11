@@ -12,10 +12,16 @@ export function userHasAppAdminAccess(user) {
  */
 export function getUserMobileAccess(user) {
   if (user?.is_superuser || user?.is_staff) {
-    return { can_access_rapports: true, can_access_distributeur: true, can_access_drive: true };
+    return {
+      can_access_rapports: true,
+      can_access_rapports_bpu: true,
+      can_access_distributeur: true,
+      can_access_drive: true,
+    };
   }
   return user?.mobile_access ?? {
     can_access_rapports: false,
+    can_access_rapports_bpu: false,
     can_access_distributeur: false,
     can_access_drive: false,
   };

@@ -1,5 +1,29 @@
 import { useCallback, useState } from "react";
 import axios from "axios";
+import { requestDriveDestination } from "../utils/driveDestinationPrompt";
+
+const chooseRapportDriveFolder = async (rapportId) => {
+  const choice = await requestDriveDestination({
+    documentLabel: "Rapport d'intervention",
+    documentName: `Rapport ${rapportId}`,
+    previewParams: {
+      document_type: "rapport_intervention",
+      rapport_id: rapportId,
+    },
+  });
+  if (!choice || choice.cancelled) {
+    const error = new Error("Enregistrement Drive annulé");
+    error.cancelled = true;
+    throw error;
+  }
+  if (choice.mode === "custom" && choice.path) {
+    return {
+      custom_path: choice.path,
+      custom_path_is_full: true,
+    };
+  }
+  return {};
+};
 
 export const RAPPORTS_LIST_PAGE_SIZE = 30;
 
@@ -165,12 +189,20 @@ export const useRapports = () => {
   }, []);
 
   const genererPdf = useCallback(async (rapportId) => {
-    const response = await axios.post(`/api/rapports-intervention/${rapportId}/generer_pdf/`);
+    const destination = await chooseRapportDriveFolder(rapportId);
+    const response = await axios.post(
+      `/api/rapports-intervention/${rapportId}/generer_pdf/`,
+      destination
+    );
     return response.data;
   }, []);
 
   const validerRapport = useCallback(async (rapportId) => {
-    const response = await axios.post(`/api/rapports-intervention/${rapportId}/valider/`);
+    const destination = await chooseRapportDriveFolder(rapportId);
+    const response = await axios.post(
+      `/api/rapports-intervention/${rapportId}/valider/`,
+      destination
+    );
     return response.data;
   }, []);
 

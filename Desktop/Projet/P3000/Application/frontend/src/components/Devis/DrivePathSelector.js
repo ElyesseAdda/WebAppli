@@ -10,122 +10,128 @@ import {
   DialogActions,
   Button,
   Box,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
   Typography,
-  Breadcrumbs,
-  Link,
   CircularProgress,
   Alert,
   IconButton,
-  Paper,
   TextField,
   InputAdornment,
-  Divider,
-  Card,
-  CardContent,
   Chip,
-  Fade,
-  Slide,
-  Collapse,
+  Skeleton,
+  Tooltip,
   alpha,
-  Stack,
 } from '@mui/material';
 import {
   Folder as FolderIcon,
-  Home as HomeIcon,
-  NavigateNext as NavigateNextIcon,
   Close as CloseIcon,
   Search as SearchIcon,
   Check as CheckIcon,
   CreateNewFolder as CreateNewFolderIcon,
-  FolderOpen as FolderOpenIcon,
-  CheckCircle as CheckCircleIcon,
-  DriveFileMove as DriveFileMoveIcon,
+  ChevronRight as ChevronRightIcon,
+  ArrowBack as ArrowBackIcon,
   Construction as ConstructionIcon,
+  Clear as ClearIcon,
 } from '@mui/icons-material';
-import { styled } from '@mui/material/styles';
 import axios from 'axios';
 
 const API_BASE_URL = '/api/drive-v2';
 
-const StyledListItem = styled(ListItem)(({ theme, selected }) => ({
-  cursor: 'pointer',
-  borderRadius: theme.shape.borderRadius,
-  marginBottom: theme.spacing(0.5),
-  transition: theme.transitions.create(['background-color', 'transform', 'box-shadow'], {
-    duration: theme.transitions.duration.short,
-  }),
-  '&:hover': {
-    backgroundColor: alpha(theme.palette.primary.main, 0.08),
-    transform: 'translateX(4px)',
-    boxShadow: theme.shadows[1],
-  },
-  ...(selected && {
-    backgroundColor: alpha(theme.palette.primary.main, 0.12),
-    borderLeft: `3px solid ${theme.palette.primary.main}`,
-    '&:hover': {
-      backgroundColor: alpha(theme.palette.primary.main, 0.16),
-    },
-  }),
-}));
+const dialogPaperSx = {
+  borderRadius: '16px',
+  overflow: 'hidden',
+  maxWidth: 720,
+  boxShadow: '0 24px 48px rgba(28, 40, 52, 0.16)',
+};
 
-const StyledBreadcrumbLink = styled(Link)(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(0.5),
-  padding: theme.spacing(0.5, 1),
-  borderRadius: theme.shape.borderRadius,
-  textDecoration: 'none',
-  transition: theme.transitions.create(['background-color', 'color'], {
-    duration: theme.transitions.duration.short,
-  }),
-  '&:hover': {
-    backgroundColor: theme.palette.action.hover,
-    color: theme.palette.primary.main,
+const listPanelSx = {
+  mt: 1.5,
+  height: 328,
+  overflow: 'auto',
+  borderRadius: '12px',
+  border: '1px solid',
+  borderColor: 'divider',
+  bgcolor: '#f7f9fb',
+  p: 0.75,
+  '&::-webkit-scrollbar': { width: 8 },
+  '&::-webkit-scrollbar-thumb': {
+    backgroundColor: 'rgba(28, 40, 52, 0.22)',
+    borderRadius: 8,
   },
-}));
-
-const StyledCard = styled(Card)(({ theme, selected }) => ({
-  cursor: 'pointer',
-  transition: theme.transitions.create(['transform', 'box-shadow', 'border-color'], {
-    duration: theme.transitions.duration.short,
-  }),
-  '&:hover': {
-    transform: 'translateY(-2px)',
-    boxShadow: theme.shadows[4],
-  },
-  ...(selected && {
-    border: `2px solid ${theme.palette.primary.main}`,
-    backgroundColor: alpha(theme.palette.primary.main, 0.04),
-  }),
-}));
-
-const StyledSearchField = styled(TextField)(({ theme }) => ({
-  '& .MuiOutlinedInput-root': {
-    borderRadius: theme.shape.borderRadius * 2,
-    backgroundColor: alpha(theme.palette.background.paper, 0.8),
-    transition: theme.transitions.create(['background-color', 'box-shadow'], {
-      duration: theme.transitions.duration.short,
-    }),
-    '&:hover': {
-      backgroundColor: theme.palette.background.paper,
-    },
-    '&.Mui-focused': {
-      backgroundColor: theme.palette.background.paper,
-      boxShadow: theme.shadows[2],
-    },
-  },
-}));
+};
 
 const displayFilename = (filename) => {
   if (!filename) return 'Racine';
-  // Décoder le caractère "∕" (U+2215) en "/" pour l'affichage
-  // Puis remplacer les underscores par des espaces
   return filename.replace(/\u2215/g, '/').replace(/_/g, ' ');
 };
+
+const prettyPath = (path) => {
+  if (!path) return 'Racine';
+  const parts = String(path).split('/').filter(Boolean).map(displayFilename);
+  return parts.length ? parts.join(' / ') : 'Racine';
+};
+
+const samePath = (left, right) => (
+  String(left || '').replace(/\/+$/, '') === String(right || '').replace(/\/+$/, '')
+);
+
+const FolderSkeletons = () => (
+  <Box sx={{ px: 0.5, py: 0.5 }}>
+    {Array.from({ length: 6 }).map((_, index) => (
+      <Box key={index} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 1, py: 1 }}>
+        <Skeleton variant="rounded" width={22} height={18} />
+        <Skeleton variant="text" width={`${48 + (index % 3) * 14}%`} height={22} />
+      </Box>
+    ))}
+  </Box>
+);
+
+const FolderRow = ({ name, hint, active, onClick, trailing, badge }) => (
+  <Box
+    role="button"
+    tabIndex={0}
+    onClick={onClick}
+    onKeyDown={(event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        onClick();
+      }
+    }}
+    sx={(theme) => ({
+      display: 'flex',
+      alignItems: 'center',
+      gap: 1.25,
+      px: 1.15,
+      py: 0.85,
+      borderRadius: '10px',
+      cursor: 'pointer',
+      backgroundColor: active ? alpha(theme.palette.primary.main, 0.1) : 'transparent',
+      transition: 'background-color 140ms ease',
+      outline: 'none',
+      '&:hover': {
+        backgroundColor: alpha(theme.palette.primary.main, active ? 0.14 : 0.06),
+      },
+      '&:focus-visible': {
+        boxShadow: `inset 0 0 0 2px ${theme.palette.primary.main}`,
+      },
+    })}
+  >
+    <FolderIcon sx={{ color: '#d4a017', fontSize: 22, flexShrink: 0 }} />
+    <Box sx={{ minWidth: 0, flex: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+        <Typography noWrap sx={{ fontWeight: active ? 700 : 500, fontSize: '0.94rem', color: '#1c2834' }}>
+          {name}
+        </Typography>
+        {badge}
+      </Box>
+      {hint ? (
+        <Typography noWrap variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+          {hint}
+        </Typography>
+      ) : null}
+    </Box>
+    {trailing}
+  </Box>
+);
 
 const DrivePathSelector = ({ open, onClose, onSelect, defaultPath = '' }) => {
   const [currentPath, setCurrentPath] = useState('');
@@ -176,7 +182,14 @@ const DrivePathSelector = ({ open, onClose, onSelect, defaultPath = '' }) => {
       setFolders(allFolders);
       setCurrentPath(folderPath);
     } catch (err) {
-      setError(err.response?.data?.error || err.message);
+      const status = err.response?.status;
+      const apiMessage = err.response?.data?.error;
+      setError(
+        apiMessage
+          || (status === 403
+            ? "Vous n'avez pas accès à ce dossier."
+            : "Impossible de charger ce dossier.")
+      );
     } finally {
       setLoading(false);
     }
@@ -249,35 +262,43 @@ const DrivePathSelector = ({ open, onClose, onSelect, defaultPath = '' }) => {
     return sorted.slice(0, maxResults);
   }, [getDepth]);
 
-  // Recherche de dossiers optimisée avec affichage progressif
   const handleSearch = useCallback(async (term) => {
     const trimmedTerm = term.trim();
-    
+
     if (!trimmedTerm || trimmedTerm.length < 2) {
       setSearchResults([]);
       setShowSearchResults(false);
       return;
     }
 
-    // Vérifier le cache d'abord
     const cacheKey = trimmedTerm.toLowerCase();
     if (searchCache.has(cacheKey)) {
-      const cachedResults = searchCache.get(cacheKey);
-      setSearchResults(cachedResults);
+      setSearchResults(searchCache.get(cacheKey));
       setShowSearchResults(true);
       return;
     }
 
     setIsSearching(true);
     setShowSearchResults(true);
-    setSearchResults([]); // Réinitialiser les résultats
+    setSearchResults([]);
+
+    const remember = (results) => {
+      setSearchCache((prev) => {
+        const newCache = new Map(prev);
+        if (newCache.size >= 20) {
+          const firstKey = newCache.keys().next().value;
+          newCache.delete(firstKey);
+        }
+        newCache.set(cacheKey, results);
+        return newCache;
+      });
+    };
 
     try {
       const maxResultsPerSearch = 50;
-      const allFolders = [];
       const existingPaths = new Set();
-      
-      // 1. Recherche prioritaire dans Chantiers/ - Afficher IMMÉDIATEMENT chaque résultat
+      const allFolders = [];
+
       try {
         const chantierResponse = await axios.get(`${API_BASE_URL}/search/`, {
           params: {
@@ -287,90 +308,40 @@ const DrivePathSelector = ({ open, onClose, onSelect, defaultPath = '' }) => {
           },
           withCredentials: true,
         });
-        
-        const chantierFolders = chantierResponse.data.folders || [];
-        
-        // Afficher chaque résultat IMMÉDIATEMENT dès qu'il est reçu
-        for (const folder of chantierFolders) {
+        (chantierResponse.data.folders || []).forEach((folder) => {
           if (!existingPaths.has(folder.path)) {
             existingPaths.add(folder.path);
             allFolders.push(folder);
-            
-            // Ajouter immédiatement à l'affichage
-            setSearchResults(prev => {
-              const updated = [...prev, folder];
-              return sortAndLimitResults(updated);
-            });
-            
-            // Petit délai pour que l'utilisateur voie la progression (optionnel, peut être réduit)
-            await new Promise(resolve => setTimeout(resolve, 10));
           }
-        }
-        
+        });
+        setSearchResults(sortAndLimitResults(allFolders));
       } catch (err) {
         console.warn('Erreur lors de la recherche dans Chantiers:', err);
       }
 
-      // 2. Recherche globale en parallèle - Afficher IMMÉDIATEMENT chaque résultat
-      const globalSearchPromise = axios.get(`${API_BASE_URL}/search/`, {
-        params: {
-          search_term: trimmedTerm,
-          folder_path: '', // Recherche globale
-          max_results: maxResultsPerSearch,
-        },
-        withCredentials: true,
-      }).then(async (globalResponse) => {
-        const globalFolders = globalResponse.data.folders || [];
-        
-        // Filtrer pour éviter les doublons et exclure ceux déjà dans Chantiers/
-        const additionalFolders = globalFolders.filter(f => 
-          !existingPaths.has(f.path) && 
-          !(f.path || '').toLowerCase().startsWith('chantiers/')
-        );
-        
-        // Afficher chaque résultat IMMÉDIATEMENT dès qu'il est reçu
-        for (const folder of additionalFolders) {
-          if (!existingPaths.has(folder.path)) {
+      try {
+        const globalResponse = await axios.get(`${API_BASE_URL}/search/`, {
+          params: {
+            search_term: trimmedTerm,
+            folder_path: '',
+            max_results: maxResultsPerSearch,
+          },
+          withCredentials: true,
+        });
+        (globalResponse.data.folders || []).forEach((folder) => {
+          const path = (folder.path || '').toLowerCase();
+          if (!existingPaths.has(folder.path) && !path.startsWith('chantiers/')) {
             existingPaths.add(folder.path);
             allFolders.push(folder);
-            
-            // Ajouter immédiatement à l'affichage
-            setSearchResults(prev => {
-              const updated = [...prev, folder];
-              return sortAndLimitResults(updated);
-            });
-            
-            // Petit délai pour que l'utilisateur voie la progression (optionnel, peut être réduit)
-            await new Promise(resolve => setTimeout(resolve, 10));
           }
-        }
-        
-        return additionalFolders;
-      }).catch(err => {
+        });
+      } catch (err) {
         console.warn('Erreur lors de la recherche globale:', err);
-        return [];
-      });
+      }
 
-      // Attendre la fin de la recherche globale (mais les résultats sont déjà affichés)
-      await globalSearchPromise;
-      
-      // Trier et limiter les résultats finaux pour le cache
       const finalResults = sortAndLimitResults(allFolders);
-      
-      // Mettre en cache les résultats finaux
-      setSearchCache(prev => {
-        const newCache = new Map(prev);
-        if (newCache.size >= 20) {
-          const firstKey = newCache.keys().next().value;
-          newCache.delete(firstKey);
-        }
-        newCache.set(cacheKey, finalResults);
-        return newCache;
-      });
-
-      // Les résultats sont déjà affichés progressivement, on peut juste s'assurer qu'ils sont bien triés
-      setSearchResults(prev => sortAndLimitResults(prev));
-      
+      setSearchResults(finalResults);
+      remember(finalResults);
     } catch (err) {
       setError(err.response?.data?.error || err.message);
       setSearchResults([]);
@@ -441,9 +412,16 @@ const DrivePathSelector = ({ open, onClose, onSelect, defaultPath = '' }) => {
     setShowSearchResults(false);
   };
 
-  // Sélectionner le dossier actuel comme destination
-  const handleSelectCurrentFolder = () => {
-    setSelectedPath(currentPath);
+  const goUp = () => {
+    const parts = (currentPath || '').split('/').filter(Boolean);
+    parts.pop();
+    handleNavigateToFolder(parts.length ? `${parts.join('/')}/` : '');
+  };
+
+  const clearSearch = () => {
+    setSearchTerm('');
+    setSearchResults([]);
+    setShowSearchResults(false);
   };
 
   // Confirmer la sélection
@@ -531,468 +509,330 @@ const DrivePathSelector = ({ open, onClose, onSelect, defaultPath = '' }) => {
     }
   };
 
+  const breadcrumb = buildBreadcrumb();
+  const compactBreadcrumb = breadcrumb.length <= 4
+    ? breadcrumb
+    : [
+        breadcrumb[0],
+        { name: '…', path: null, ellipsis: true },
+        breadcrumb[breadcrumb.length - 2],
+        breadcrumb[breadcrumb.length - 1],
+      ];
+  const chosenLabel = prettyPath(selectedPath);
+  const listKey = showSearchResults ? `search-${searchTerm}` : (currentPath || 'root');
+
   return (
-    <Dialog 
-      open={open} 
-      onClose={onClose} 
-      maxWidth="md" 
-      fullWidth
-      TransitionComponent={Fade}
-      TransitionProps={{ timeout: 300 }}
-      PaperProps={{
-        sx: {
-          borderRadius: 2,
-          boxShadow: (theme) => theme.shadows[10],
-        },
-      }}
-    >
-      <DialogTitle
-        sx={{
-          background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}15 0%, ${theme.palette.primary.main}05 100%)`,
-          borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
-          pb: 2,
-        }}
+    <>
+      <Dialog
+        open={open}
+        onClose={onClose}
+        maxWidth="md"
+        fullWidth
+        transitionDuration={{ enter: 180, exit: 140 }}
+        PaperProps={{ sx: dialogPaperSx }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <DriveFileMoveIcon color="primary" />
-            <Typography variant="h6" sx={{ fontWeight: 600 }}>
-              Sélectionner le chemin du drive
+        <DialogTitle
+          component="div"
+          sx={{ px: 2.5, py: 1.75, display: 'flex', alignItems: 'flex-start', gap: 1.5 }}
+        >
+          <Box
+            sx={(theme) => ({
+              width: 40,
+              height: 40,
+              borderRadius: '12px',
+              display: 'grid',
+              placeItems: 'center',
+              flexShrink: 0,
+              color: 'primary.main',
+              backgroundColor: alpha(theme.palette.primary.main, 0.1),
+            })}
+          >
+            <FolderIcon />
+          </Box>
+          <Box sx={{ minWidth: 0, flex: 1, pt: 0.15 }}>
+            <Typography sx={{ fontWeight: 700, fontSize: '1.05rem', color: '#1c2834', lineHeight: 1.3 }}>
+              Choisir un dossier
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Ouvrez un dossier, puis confirmez l'emplacement.
             </Typography>
           </Box>
-          <IconButton 
-            onClick={onClose} 
-            size="small" 
-            aria-label="Fermer"
-            sx={{
-              '&:hover': {
-                backgroundColor: (theme) => alpha(theme.palette.error.main, 0.1),
-                color: 'error.main',
-              },
-            }}
-          >
-            <CloseIcon />
+          <IconButton size="small" aria-label="Fermer" onClick={onClose} sx={{ color: 'text.secondary' }}>
+            <CloseIcon fontSize="small" />
           </IconButton>
-        </Box>
-      </DialogTitle>
-      <DialogContent sx={{ pt: 3 }}>
-        <Fade in={!!error} timeout={300}>
-          <Box>
-            {error && (
-              <Alert 
-                severity="error" 
-                sx={{ mb: 2 }} 
-                onClose={() => setError(null)}
-                variant="filled"
-              >
-                {error}
-              </Alert>
-            )}
-          </Box>
-        </Fade>
+        </DialogTitle>
 
-        {/* Barre de recherche */}
-        <Box sx={{ mb: 3 }}>
-          <StyledSearchField
+        <DialogContent sx={{ px: 2.5, pt: 0.5, pb: 2 }}>
+          {error && !showCreateFolderDialog && (
+            <Alert
+              severity="error"
+              onClose={() => setError(null)}
+              sx={{ mb: 1.5, borderRadius: '10px' }}
+            >
+              {error}
+            </Alert>
+          )}
+
+          <TextField
             fullWidth
-            size="medium"
-            placeholder="Rechercher un dossier (min. 2 caractères, puis appuyez sur Entrée)..."
+            size="small"
+            placeholder="Rechercher un dossier, puis Entrée"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyPress={handleSearchKeyPress}
-            variant="outlined"
+            onChange={(event) => {
+              const value = event.target.value;
+              setSearchTerm(value);
+              if (!value.trim()) clearSearch();
+            }}
+            onKeyDown={handleSearchKeyPress}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon color="action" />
+                  <SearchIcon sx={{ color: 'text.disabled', fontSize: 20 }} />
                 </InputAdornment>
               ),
-              endAdornment: searchTerm && searchTerm.trim().length >= 2 && (
+              endAdornment: (
                 <InputAdornment position="end">
-                  <IconButton
-                    onClick={() => handleSearch(searchTerm)}
-                    edge="end"
-                    color="primary"
-                    size="small"
-                    aria-label="Lancer la recherche"
-                  >
-                    <SearchIcon />
-                  </IconButton>
+                  {isSearching ? (
+                    <CircularProgress size={16} />
+                  ) : searchTerm ? (
+                    <IconButton size="small" aria-label="Effacer la recherche" onClick={clearSearch}>
+                      <ClearIcon fontSize="small" />
+                    </IconButton>
+                  ) : null}
                 </InputAdornment>
               ),
             }}
-            helperText={
-              searchTerm && searchTerm.trim().length < 2 
-                ? 'Tapez au moins 2 caractères puis appuyez sur Entrée' 
-                : searchTerm && searchTerm.trim().length >= 2
-                ? 'Appuyez sur Entrée ou cliquez sur l\'icône pour rechercher'
-                : ''
-            }
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                borderRadius: '12px',
+                backgroundColor: '#f7f9fb',
+              },
+            }}
           />
-        </Box>
+          {searchTerm.trim().length === 1 && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75, ml: 0.5 }}>
+              Encore un caractère, puis Entrée.
+            </Typography>
+          )}
 
-        {/* Résultats de recherche */}
-        <Slide direction="down" in={showSearchResults} mountOnEnter unmountOnExit>
-          <Box>
-            {showSearchResults && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1.25, minWidth: 0 }}>
+            {showSearchResults ? (
               <>
-                {searchResults.length === 0 && isSearching ? (
-                  <Box 
-                    sx={{ 
-                      display: 'flex', 
-                      justifyContent: 'center', 
-                      alignItems: 'center', 
-                      p: 4, 
-                      gap: 2,
-                      borderRadius: 2,
-                      backgroundColor: (theme) => alpha(theme.palette.primary.main, 0.04),
-                    }}
-                  >
-                    <CircularProgress size={24} />
-                    <Typography variant="body2" color="text.secondary">
-                      Recherche en cours...
-                    </Typography>
-                  </Box>
-                ) : searchResults.length > 0 ? (
-                  <Card 
-                    variant="outlined" 
-                    sx={{ 
-                      mb: 3, 
-                      maxHeight: 300, 
-                      overflow: 'auto',
-                      boxShadow: (theme) => theme.shadows[2],
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        p: 1.5,
-                        backgroundColor: (theme) => alpha(theme.palette.primary.main, 0.08),
-                        borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                      }}
-                    >
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'primary.main' }}>
-                        {searchResults.length} dossier{searchResults.length > 1 ? 's' : ''} trouvé{searchResults.length > 1 ? 's' : ''}
-                      </Typography>
-                      {isSearching && (
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <CircularProgress size={16} />
-                          <Typography variant="caption" color="text.secondary">
-                            Recherche en cours...
-                          </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ flex: 1, pl: 0.5 }}>
+                  {isSearching && searchResults.length === 0
+                    ? 'Recherche en cours…'
+                    : `${searchResults.length} dossier${searchResults.length > 1 ? 's' : ''} trouvé${searchResults.length > 1 ? 's' : ''}`}
+                </Typography>
+                <Button
+                  size="small"
+                  onClick={clearSearch}
+                  sx={{ textTransform: 'none', fontWeight: 600, borderRadius: '10px' }}
+                >
+                  Retour aux dossiers
+                </Button>
+              </>
+            ) : (
+              <>
+                <IconButton
+                  size="small"
+                  aria-label="Dossier parent"
+                  onClick={goUp}
+                  disabled={!currentPath}
+                >
+                  <ArrowBackIcon fontSize="small" />
+                </IconButton>
+                <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.15, minWidth: 0, flex: 1 }}>
+                  {compactBreadcrumb.map((item, index) => {
+                    const last = index === compactBreadcrumb.length - 1;
+                    const crumb = item.ellipsis ? (
+                      <Tooltip key="ellipsis" title={prettyPath(currentPath)}>
+                        <Typography component="span" variant="body2" color="text.disabled" sx={{ px: 0.4 }}>
+                          …
+                        </Typography>
+                      </Tooltip>
+                    ) : (
+                      <Button
+                        key={item.path || 'root'}
+                        size="small"
+                        onClick={() => handleNavigateToFolder(item.path)}
+                        sx={{
+                          minWidth: 0,
+                          px: 0.7,
+                          py: 0.15,
+                          textTransform: 'none',
+                          borderRadius: '8px',
+                          color: last ? '#1c2834' : 'text.secondary',
+                          fontWeight: last ? 700 : 500,
+                          maxWidth: '100%',
+                        }}
+                      >
+                        <Box
+                          component="span"
+                          title={displayFilename(item.name)}
+                          sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                        >
+                          {index === 0 && item.name === 'Racine' ? 'Racine' : displayFilename(item.name)}
                         </Box>
-                      )}
-                    </Box>
-                    <List>
-                      {searchResults.map((folder, index) => {
-                        const isInChantier = (folder.path || '').toLowerCase().includes('chantier');
-                        return (
-                          <Fade in timeout={300} key={folder.path} style={{ transitionDelay: `${index * 50}ms` }}>
-                            <StyledListItem
-                              onClick={() => handleSelectFromSearch(folder)}
-                              selected={selectedPath === folder.path}
-                              sx={{
-                                ...(isInChantier && {
-                                  borderLeft: (theme) => `3px solid ${theme.palette.warning.main}`,
-                                  backgroundColor: (theme) => alpha(theme.palette.warning.main, 0.05),
-                                }),
-                              }}
-                            >
-                              <ListItemIcon>
-                                <FolderIcon color={selectedPath === folder.path ? 'primary' : 'action'} />
-                              </ListItemIcon>
-                              <ListItemText
-                                primary={
-                                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                    <Typography variant="body1" sx={{ fontWeight: selectedPath === folder.path ? 600 : 400 }}>
-                                      {displayFilename(folder.name)}
-                                    </Typography>
-                                    {isInChantier && (
-                                      <Chip
-                                        icon={<ConstructionIcon />}
-                                        label="Chantier"
-                                        size="small"
-                                        color="warning"
-                                        variant="outlined"
-                                        sx={{ height: 20, fontSize: '0.65rem' }}
-                                      />
-                                    )}
-                                  </Box>
-                                }
-                                secondary={folder.path || 'Racine'}
-                              />
-                              {selectedPath === folder.path && (
-                                <CheckCircleIcon color="primary" />
-                              )}
-                            </StyledListItem>
-                          </Fade>
-                        );
-                      })}
-                    </List>
-                  </Card>
-                ) : (
-                  <Card 
-                    variant="outlined" 
-                    sx={{ 
-                      p: 4, 
-                      mb: 3, 
-                      textAlign: 'center',
-                      backgroundColor: (theme) => alpha(theme.palette.grey[500], 0.04),
-                    }}
-                  >
-                    <SearchIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1 }} />
-                    <Typography variant="body2" color="text.secondary">
-                      Aucun dossier trouvé
-                    </Typography>
-                  </Card>
-                )}
+                      </Button>
+                    );
+                    return (
+                      <Box key={item.ellipsis ? 'ellipsis' : (item.path || 'root')} sx={{ display: 'inline-flex', alignItems: 'center' }}>
+                        {index > 0 && <ChevronRightIcon sx={{ fontSize: 16, color: 'text.disabled' }} />}
+                        {crumb}
+                      </Box>
+                    );
+                  })}
+                </Box>
+                <Button
+                  size="small"
+                  startIcon={<CreateNewFolderIcon />}
+                  onClick={() => {
+                    setError(null);
+                    setShowCreateFolderDialog(true);
+                  }}
+                  disabled={loading}
+                  sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '10px', flexShrink: 0 }}
+                >
+                  Nouveau dossier
+                </Button>
               </>
             )}
           </Box>
-        </Slide>
 
-        {/* Breadcrumb */}
-        {!showSearchResults && (
-          <Paper
-            variant="outlined"
+          <Box
             sx={{
-              p: 1.5,
-              mb: 3,
-              borderRadius: 2,
-              backgroundColor: (theme) => alpha(theme.palette.background.default, 0.5),
+              ...listPanelSx,
+              '@keyframes driveIn': {
+                from: { opacity: 0 },
+                to: { opacity: 1 },
+              },
             }}
           >
-            <Breadcrumbs
-              separator={<NavigateNextIcon fontSize="small" color="action" />}
-              sx={{ display: 'flex', flexWrap: 'wrap' }}
-            >
-              {buildBreadcrumb().map((item, index) => (
-                <StyledBreadcrumbLink
-                  key={index}
-                  component="button"
-                  variant="body2"
-                  onClick={() => handleNavigateToFolder(item.path)}
-                >
-                  {index === 0 ? (
-                    <HomeIcon fontSize="small" color="primary" />
+            <Box key={listKey} sx={{ animation: 'driveIn 160ms ease' }}>
+              {showSearchResults ? (
+                <>
+                  {isSearching && searchResults.length === 0 ? (
+                    <FolderSkeletons />
+                  ) : searchResults.length > 0 ? (
+                    searchResults.map((folder) => {
+                      const inChantier = (folder.path || '').toLowerCase().includes('chantier');
+                      return (
+                        <FolderRow
+                          key={folder.path}
+                          name={displayFilename(folder.name)}
+                          hint={prettyPath(folder.path)}
+                          active={samePath(selectedPath, folder.path)}
+                          onClick={() => handleSelectFromSearch(folder)}
+                          badge={inChantier ? (
+                            <Chip
+                              icon={<ConstructionIcon />}
+                              label="Chantier"
+                              size="small"
+                              color="warning"
+                              variant="outlined"
+                              sx={{ height: 20, '& .MuiChip-label': { px: 0.6, fontSize: '0.65rem' } }}
+                            />
+                          ) : null}
+                          trailing={<ChevronRightIcon sx={{ color: 'text.disabled', fontSize: 20 }} />}
+                        />
+                      );
+                    })
                   ) : (
-                    <Chip
-                      label={displayFilename(item.name)}
-                      size="small"
-                      variant={index === buildBreadcrumb().length - 1 ? 'filled' : 'outlined'}
-                      color={index === buildBreadcrumb().length - 1 ? 'primary' : 'default'}
-                      sx={{ height: 24 }}
-                    />
-                  )}
-                </StyledBreadcrumbLink>
-              ))}
-            </Breadcrumbs>
-          </Paper>
-        )}
-
-        <Divider sx={{ my: 3 }} />
-
-        {/* Liste des dossiers */}
-        {!showSearchResults && (
-          <>
-            {loading ? (
-              <Box 
-                sx={{ 
-                  display: 'flex', 
-                  flexDirection: 'column',
-                  justifyContent: 'center', 
-                  alignItems: 'center', 
-                  p: 6, 
-                  gap: 2,
-                }}
-              >
-                <CircularProgress size={40} />
-                <Typography variant="body2" color="text.secondary">
-                  Chargement des dossiers...
-                </Typography>
-              </Box>
-            ) : (
-              <Stack spacing={2}>
-                {/* Bouton pour créer un nouveau dossier */}
-                <Button
-                  variant="contained"
-                  startIcon={<CreateNewFolderIcon />}
-                  onClick={() => setShowCreateFolderDialog(true)}
-                  fullWidth
-                  sx={{
-                    py: 1.5,
-                    borderRadius: 2,
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    boxShadow: (theme) => theme.shadows[2],
-                    '&:hover': {
-                      boxShadow: (theme) => theme.shadows[4],
-                    },
-                  }}
-                >
-                  Créer un nouveau dossier ici
-                </Button>
-
-                {/* Option pour sélectionner le dossier actuel */}
-                <StyledCard
-                  variant="outlined"
-                  selected={selectedPath === currentPath}
-                  onClick={handleSelectCurrentFolder}
-                >
-                  <CardContent sx={{ '&:last-child': { pb: 2 } }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
-                      {selectedPath === currentPath ? (
-                        <FolderOpenIcon color="primary" fontSize="large" />
-                      ) : (
-                        <FolderIcon color="action" fontSize="large" />
-                      )}
-                      <Box sx={{ flex: 1 }}>
-                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                          {currentPath ? displayFilename(currentPath.split('/').pop()) : 'Racine'}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {currentPath || 'Racine du drive'}
+                    <Box sx={{ height: 280, display: 'grid', placeItems: 'center', textAlign: 'center', px: 3 }}>
+                      <Box>
+                        <SearchIcon sx={{ fontSize: 36, color: 'text.disabled', mb: 1 }} />
+                        <Typography variant="body2" color="text.secondary">
+                          Aucun dossier ne correspond à cette recherche.
                         </Typography>
                       </Box>
-                      {selectedPath === currentPath && (
-                        <CheckCircleIcon color="primary" />
-                      )}
                     </Box>
-                  </CardContent>
-                </StyledCard>
-
-                {/* Liste des sous-dossiers */}
-                {folders.length > 0 && (
+                  )}
+                </>
+              ) : loading ? (
+                <FolderSkeletons />
+              ) : error ? (
+                <Box sx={{ height: 280, display: 'grid', placeItems: 'center', textAlign: 'center', px: 3 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Le contenu de ce dossier n'a pas pu être affiché.
+                  </Typography>
+                </Box>
+              ) : folders.length > 0 ? (
+                <>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 1.15, pt: 0.4, pb: 0.25 }}>
+                    {folders.length} dossier{folders.length > 1 ? 's' : ''}
+                  </Typography>
+                  {folders.map((folder) => (
+                    <FolderRow
+                      key={folder.path}
+                      name={displayFilename(folder.name)}
+                      active={samePath(selectedPath, folder.path)}
+                      onClick={() => handleNavigateToFolder(folder.path)}
+                      trailing={<ChevronRightIcon sx={{ color: 'text.disabled', fontSize: 20 }} />}
+                    />
+                  ))}
+                </>
+              ) : (
+                <Box sx={{ height: 280, display: 'grid', placeItems: 'center', textAlign: 'center', px: 3 }}>
                   <Box>
-                    <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1.5, px: 1 }}>
-                      Sous-dossiers ({folders.length})
-                    </Typography>
-                    <List>
-                      {folders.map((folder, index) => (
-                        <Fade in timeout={300} key={folder.path} style={{ transitionDelay: `${index * 30}ms` }}>
-                          <StyledListItem
-                            onClick={() => handleNavigateToFolder(folder.path)}
-                            selected={selectedPath === folder.path}
-                          >
-                            <ListItemIcon>
-                              {selectedPath === folder.path ? (
-                                <FolderOpenIcon color="primary" />
-                              ) : (
-                                <FolderIcon color="action" />
-                              )}
-                            </ListItemIcon>
-                            <ListItemText
-                              primary={
-                                <Typography variant="body1" sx={{ fontWeight: selectedPath === folder.path ? 600 : 400 }}>
-                                  {displayFilename(folder.name)}
-                                </Typography>
-                              }
-                              secondary={
-                                <Typography variant="caption" color="text.secondary">
-                                  {folder.path}
-                                </Typography>
-                              }
-                            />
-                            {selectedPath === folder.path && (
-                              <CheckCircleIcon color="primary" />
-                            )}
-                          </StyledListItem>
-                        </Fade>
-                      ))}
-                    </List>
-                  </Box>
-                )}
-                {folders.length === 0 && !loading && (
-                  <Paper
-                    variant="outlined"
-                    sx={{
-                      p: 4,
-                      textAlign: 'center',
-                      backgroundColor: (theme) => alpha(theme.palette.grey[500], 0.04),
-                    }}
-                  >
-                    <FolderIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1 }} />
+                    <FolderIcon sx={{ fontSize: 36, color: 'text.disabled', mb: 1 }} />
                     <Typography variant="body2" color="text.secondary">
-                      Aucun sous-dossier dans ce répertoire
+                      Ce dossier ne contient pas de sous-dossier.
                     </Typography>
-                  </Paper>
-                )}
-              </Stack>
-            )}
-          </>
-        )}
-
-        {/* Chemin sélectionné */}
-        <Collapse in={selectedPath !== null} timeout={300}>
-          <Card
-            variant="outlined"
-            sx={{
-              mt: 3,
-              p: 2,
-              backgroundColor: (theme) => alpha(theme.palette.primary.main, 0.08),
-              border: (theme) => `2px solid ${theme.palette.primary.main}`,
-              borderRadius: 2,
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-              <CheckCircleIcon color="primary" />
-              <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'primary.main' }}>
-                Chemin sélectionné
-              </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Vous pouvez l'utiliser, ou en créer un nouveau.
+                    </Typography>
+                  </Box>
+                </Box>
+              )}
             </Box>
-            <Chip
-              label={selectedPath || 'Racine'}
-              color="primary"
-              variant="filled"
-              sx={{ fontWeight: 500 }}
-            />
-          </Card>
-        </Collapse>
-      </DialogContent>
-      <DialogActions
-        sx={{
-          px: 3,
-          py: 2,
-          borderTop: (theme) => `1px solid ${theme.palette.divider}`,
-          gap: 1,
-        }}
-      >
-        <Button 
-          onClick={handleResetToDefault} 
-          color="secondary"
-          sx={{ textTransform: 'none' }}
-        >
-          Réinitialiser
-        </Button>
-        <Box sx={{ flex: 1 }} />
-        <Button 
-          onClick={onClose}
-          sx={{ textTransform: 'none' }}
-        >
-          Annuler
-        </Button>
-        <Button
-          onClick={handleConfirm}
-          variant="contained"
-          disabled={selectedPath === null}
-          startIcon={selectedPath !== null && <CheckIcon />}
+          </Box>
+        </DialogContent>
+
+        <DialogActions
           sx={{
-            textTransform: 'none',
-            fontWeight: 600,
-            px: 3,
-            boxShadow: (theme) => theme.shadows[2],
-            '&:hover': {
-              boxShadow: (theme) => theme.shadows[4],
-            },
+            px: 2.5,
+            py: 1.5,
+            borderTop: '1px solid',
+            borderColor: 'divider',
+            gap: 1,
+            alignItems: 'center',
           }}
         >
-          Confirmer
-        </Button>
-      </DialogActions>
+          <Box sx={{ minWidth: 0, flex: 1, mr: 1 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>
+              Dossier choisi
+            </Typography>
+            <Typography variant="body2" noWrap title={chosenLabel} sx={{ fontWeight: 700, color: '#1c2834' }}>
+              {chosenLabel}
+            </Typography>
+          </Box>
+          <Tooltip title="Revenir au dossier de départ">
+            <Button
+              onClick={handleResetToDefault}
+              sx={{ textTransform: 'none', fontWeight: 600, color: 'text.secondary', borderRadius: '10px' }}
+            >
+              Réinitialiser
+            </Button>
+          </Tooltip>
+          <Button
+            onClick={onClose}
+            sx={{ textTransform: 'none', fontWeight: 600, color: 'text.secondary', borderRadius: '10px' }}
+          >
+            Annuler
+          </Button>
+          <Button
+            onClick={handleConfirm}
+            variant="contained"
+            disableElevation
+            disabled={selectedPath === null}
+            startIcon={<CheckIcon />}
+            sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '10px', px: 2 }}
+          >
+            Sélectionner
+          </Button>
+        </DialogActions>
+      </Dialog>
 
-      {/* Dialog pour créer un nouveau dossier */}
       <Dialog
         open={showCreateFolderDialog}
         onClose={() => {
@@ -1004,78 +844,43 @@ const DrivePathSelector = ({ open, onClose, onSelect, defaultPath = '' }) => {
         }}
         maxWidth="xs"
         fullWidth
-        TransitionComponent={Fade}
-        TransitionProps={{ timeout: 300 }}
-        PaperProps={{
-          sx: {
-            borderRadius: 2,
-          },
-        }}
+        transitionDuration={{ enter: 160, exit: 120 }}
+        PaperProps={{ sx: { ...dialogPaperSx, maxWidth: 420 } }}
       >
-        <DialogTitle
-          sx={{
-            background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}15 0%, ${theme.palette.primary.main}05 100%)`,
-            borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
-            pb: 2,
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <DialogTitle component="div" sx={{ px: 2.5, pt: 2.25, pb: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
             <CreateNewFolderIcon color="primary" />
-            <Typography variant="h6" sx={{ fontWeight: 600 }}>
-              Créer un nouveau dossier
+            <Typography sx={{ fontWeight: 700, fontSize: '1.05rem', color: '#1c2834' }}>
+              Nouveau dossier
             </Typography>
           </Box>
         </DialogTitle>
-        <DialogContent sx={{ pt: 3 }}>
-          <Paper
-            variant="outlined"
-            sx={{
-              p: 2,
-              mb: 3,
-              backgroundColor: (theme) => alpha(theme.palette.primary.main, 0.04),
-              borderRadius: 2,
-            }}
-          >
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-              Emplacement :
-            </Typography>
-            <Chip
-              label={currentPath || 'Racine'}
-              size="small"
-              color="primary"
-              variant="outlined"
-            />
-          </Paper>
+        <DialogContent sx={{ px: 2.5, pt: 1, pb: 1 }}>
+          <Typography variant="caption" color="text.secondary">
+            Dans
+          </Typography>
+          <Typography variant="body2" sx={{ fontWeight: 600, color: '#1c2834', mb: 2 }} title={prettyPath(currentPath)}>
+            {prettyPath(currentPath)}
+          </Typography>
           <TextField
             autoFocus
             fullWidth
             label="Nom du dossier"
             value={newFolderName}
-            onChange={(e) => setNewFolderName(e.target.value)}
-            onKeyPress={(e) => {
-              if (e.key === 'Enter' && newFolderName.trim() && !isCreatingFolder) {
+            onChange={(event) => setNewFolderName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && newFolderName.trim() && !isCreatingFolder) {
+                event.preventDefault();
                 handleCreateFolder();
               }
             }}
             disabled={isCreatingFolder}
             error={!!error}
-            helperText={error || 'Le nom sera automatiquement formaté (espaces remplacés par des tirets)'}
-            variant="outlined"
-            sx={{
-              '& .MuiOutlinedInput-root': {
-                borderRadius: 2,
-              },
-            }}
+            helperText={error || 'Les espaces seront remplacés par des tirets.'}
+            sx={{ '& .MuiOutlinedInput-root': { borderRadius: '12px' } }}
           />
         </DialogContent>
-        <DialogActions
-          sx={{
-            px: 3,
-            py: 2,
-            borderTop: (theme) => `1px solid ${theme.palette.divider}`,
-            gap: 1,
-          }}
-        >
+        <DialogActions sx={{ px: 2.5, py: 1.75, gap: 1 }}>
           <Button
             onClick={() => {
               setShowCreateFolderDialog(false);
@@ -1083,32 +888,24 @@ const DrivePathSelector = ({ open, onClose, onSelect, defaultPath = '' }) => {
               setError(null);
             }}
             disabled={isCreatingFolder}
-            sx={{ textTransform: 'none' }}
+            sx={{ textTransform: 'none', fontWeight: 600, color: 'text.secondary', borderRadius: '10px' }}
           >
             Annuler
           </Button>
           <Button
             onClick={handleCreateFolder}
             variant="contained"
+            disableElevation
             disabled={!newFolderName.trim() || isCreatingFolder}
-            startIcon={isCreatingFolder ? <CircularProgress size={16} /> : <CreateNewFolderIcon />}
-            sx={{
-              textTransform: 'none',
-              fontWeight: 600,
-              px: 3,
-              boxShadow: (theme) => theme.shadows[2],
-              '&:hover': {
-                boxShadow: (theme) => theme.shadows[4],
-              },
-            }}
+            startIcon={isCreatingFolder ? <CircularProgress size={16} color="inherit" /> : <CreateNewFolderIcon />}
+            sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '10px', px: 2 }}
           >
-            {isCreatingFolder ? 'Création...' : 'Créer'}
+            {isCreatingFolder ? 'Création…' : 'Créer'}
           </Button>
         </DialogActions>
       </Dialog>
-    </Dialog>
+    </>
   );
 };
 
 export default DrivePathSelector;
-

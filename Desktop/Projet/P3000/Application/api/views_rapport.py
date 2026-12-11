@@ -639,6 +639,50 @@ class RapportInterventionViewSet(viewsets.ModelViewSet):
         return Response(pdf_result)
 
 
+def rapport_default_drive_folder(rapport):
+    """Dossier Drive habituel d'un rapport d'intervention."""
+    def safe(value):
+        return (
+            "".join(c for c in (value or "") if c.isalnum() or c in " -_(),.'")
+            .strip()
+            or "N-A"
+        )
+
+    if getattr(rapport, "type_rapport", None) == "vigik_plus":
+        residence_nom = (
+            rapport.residence.nom
+            if rapport.residence and rapport.residence.nom
+            else "Sans residence"
+        ).strip()
+        return f"RAPPORT D'INTERVENTION/VIGIK+/{safe(residence_nom)}"
+
+    chantier = getattr(rapport, "chantier", None)
+    if chantier:
+        base_path = chantier.get_drive_path()
+        if base_path:
+            return f"Chantiers/{base_path.strip('/')}/RAPPORT"
+    return "RAPPORT D'INTERVENTIONS"
+
+
+def _requested_full_drive_path(request):
+    """Dossier choisi dans le modal, s'il doit remplacer le chemin habituel."""
+    path = ""
+    is_full = False
+    data = getattr(request, "data", None)
+    if isinstance(data, dict):
+        path = str(data.get("custom_path") or "").strip()
+        is_full = str(data.get("custom_path_is_full") or "").lower() in ("1", "true", "yes")
+    if not path:
+        source = getattr(request, "query_params", None)
+        if source is None:
+            source = request.GET
+        path = str(source.get("custom_path") or "").strip()
+        is_full = str(source.get("custom_path_is_full") or "").lower() in ("1", "true", "yes")
+    if path and is_full:
+        return path.strip("/")
+    return ""
+
+
 def _generate_rapport_pdf(rapport, request):
     """Génère le PDF du rapport via Puppeteer et le stocke dans S3.
 
@@ -682,19 +726,12 @@ def _generate_rapport_pdf(rapport, request):
             if not adresse and rapport.residence and rapport.residence.adresse:
                 adresse = rapport.residence.adresse.strip()
             numero_batiment = (getattr(rapport, 'numero_batiment', None) or "").strip()
-            custom_path = f"RAPPORT D'INTERVENTION/VIGIK+/{safe(residence_nom)}"
+            custom_path = rapport_default_drive_folder(rapport)
             custom_filename = (
                 f"Vigik+ {safe(adresse)} {safe(numero_batiment)}.pdf"
             )
         else:
-            custom_path = ""
-            if rapport.chantier:
-                base_path = rapport.chantier.get_drive_path()
-                if base_path:
-                    custom_path = f"Chantiers/{base_path.strip('/')}/RAPPORT"
-
-            if not custom_path:
-                custom_path = "RAPPORT D'INTERVENTIONS"
+            custom_path = rapport_default_drive_folder(rapport)
 
             residence_nom = (
                 rapport.residence.nom
@@ -705,6 +742,10 @@ def _generate_rapport_pdf(rapport, request):
             residence_nom = safe(residence_nom)
             logement = safe(logement)
             custom_filename = f"Rapport ({residence_nom}) {logement}.pdf"
+
+        chosen_path = _requested_full_drive_path(request)
+        if chosen_path:
+            custom_path = chosen_path
 
         create_s3_folder_recursive(custom_path)
 
