@@ -107,10 +107,12 @@ manage_django() {
 
     mkdir -p staticfiles/frontend
     python manage.py migrate --noinput
+    python scripts/generate_pwa_icons.py || true
     python manage.py collectstatic --noinput --clear
 
     # Copier les fichiers hors STATICFILES_DIRS (frontend/static/ root non inclus dans les settings)
-    for f in manifest.json manifest_rapports.json; do
+    # Icônes sans hash : le manifeste PWA pointe vers /static/icon-*.png
+    for f in manifest.json manifest_rapports.json icon-192.png icon-512.png icon-maskable-512.png; do
         [ -f "frontend/static/$f" ] && cp -f "frontend/static/$f" "staticfiles/$f" || true
     done
     [ -d "frontend/static/css" ] && { mkdir -p staticfiles/css; cp -rf frontend/static/css/. staticfiles/css/; } || true

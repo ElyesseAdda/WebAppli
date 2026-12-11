@@ -4,6 +4,7 @@ import { useSituationsManager } from "../../hooks/useSituationsManager";
 import ChantierListeDevis from "./ChantierListeDevis";
 import ChantierListeFactures from "./ChantierListeFactures";
 import ChantierListeAvenants from "./ChantierListeAvenants";
+import ChantierListeRapportsBpu from "./ChantierListeRapportsBpu";
 import ChantierListeSituation from "./ChantierListeSituation";
 import ChantierRapportsList from "../RapportIntervention/ChantierRapportsList";
 import { COLORS } from "../../constants/colors";
@@ -258,6 +259,9 @@ const ChantierDocumentsTab = ({ chantierData, state, setState, isActive }) => {
               setIsLoaded={setIsLoadedFactures}
               onSaveFilters={saveFiltersFactures}
             />
+          )}
+          {selectedTab === 4 && (
+            <ChantierListeRapportsBpu chantierData={chantierData} />
           )}
           {selectedTab === 3 && (
             <ChantierListeAvenants

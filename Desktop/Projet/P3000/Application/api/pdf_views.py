@@ -22,6 +22,20 @@ def _get_modified_by(request):
     return "Application"
 
 
+def _apply_custom_drive_destination(request, pdf_kwargs):
+    """Ajoute le dossier Drive choisi à l'enregistrement du PDF.
+
+    custom_path : dossier cible.
+    custom_path_is_full : le dossier est utilisé tel quel, sans sous-dossier de type.
+    """
+    custom_path = (request.GET.get('custom_path') or '').strip()
+    if custom_path:
+        pdf_kwargs['custom_path'] = custom_path
+    if (request.GET.get('custom_path_is_full') or '').lower() in ('1', 'true', 'yes'):
+        pdf_kwargs['custom_path_is_full'] = True
+    return pdf_kwargs
+
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def planning_hebdo_pdf_drive(request):
@@ -63,6 +77,7 @@ def planning_hebdo_pdf_drive(request):
         }
         if custom_filename:
             pdf_kwargs['custom_filename'] = custom_filename
+        pdf_kwargs = _apply_custom_drive_destination(request, pdf_kwargs)
         
         success, message, s3_file_path, conflict_detected = pdf_manager.generate_andStore_pdf(
             document_type='planning_hebdo',
@@ -137,6 +152,7 @@ def generate_monthly_agents_pdf_drive(request):
         }
         if custom_filename:
             pdf_kwargs['custom_filename'] = custom_filename
+        pdf_kwargs = _apply_custom_drive_destination(request, pdf_kwargs)
         
         success, message, s3_file_path, conflict_detected = pdf_manager.generate_andStore_pdf(
             document_type='rapport_agents',
@@ -256,6 +272,7 @@ def generate_devis_travaux_pdf_drive(request):
         # Ajouter custom_filename si fourni
         if custom_filename:
             pdf_kwargs['custom_filename'] = custom_filename
+        pdf_kwargs = _apply_custom_drive_destination(request, pdf_kwargs)
         
         # Générer le PDF et le stocker dans AWS S3
         success, message, s3_file_path, conflict_detected = pdf_manager.generate_andStore_pdf(
@@ -380,6 +397,7 @@ def generate_devis_marche_pdf_drive(request):
         custom_filename = request.GET.get('custom_filename', '')
         if custom_filename:
             pdf_kwargs['custom_filename'] = custom_filename
+        pdf_kwargs = _apply_custom_drive_destination(request, pdf_kwargs)
         
         # Générer le PDF et le stocker dans AWS S3
         success, message, s3_file_path, conflict_detected = pdf_manager.generate_andStore_pdf(
@@ -834,7 +852,8 @@ def generate_contrat_sous_traitance_pdf_drive(request):
             modified_by=_get_modified_by(request),
             chantier_id=chantier_id,
             chantier_name=chantier_name,
-            sous_traitant_name=sous_traitant_name
+            sous_traitant_name=sous_traitant_name,
+            **_apply_custom_drive_destination(request, {}),
         )
         
         if success:
@@ -900,7 +919,8 @@ def generate_avenant_sous_traitance_pdf_drive(request):
             chantier_id=chantier_id,
             chantier_name=chantier_name,
             sous_traitant_name=sous_traitant_name,
-            avenant_numero=numero_avenant
+            avenant_numero=numero_avenant,
+            **_apply_custom_drive_destination(request, {}),
         )
         
         if success:
@@ -992,6 +1012,7 @@ def generate_certificat_paiement_pdf_drive(request):
         }
         if custom_filename:
             pdf_kwargs['custom_filename'] = custom_filename
+        pdf_kwargs = _apply_custom_drive_destination(request, pdf_kwargs)
 
         # Générer le PDF et le stocker dans AWS S3
         success, message, s3_file_path, conflict_detected = pdf_manager.generate_andStore_pdf(
@@ -1083,6 +1104,7 @@ def generate_situation_pdf_drive(request):
         # Ajouter custom_filename si fourni
         if custom_filename:
             pdf_kwargs['custom_filename'] = custom_filename
+        pdf_kwargs = _apply_custom_drive_destination(request, pdf_kwargs)
         
         # Générer le PDF et le stocker dans AWS S3
         success, message, s3_file_path, conflict_detected = pdf_manager.generate_andStore_pdf(
@@ -1185,6 +1207,7 @@ def generate_bon_commande_pdf_drive(request):
         # Ajouter custom_filename si fourni
         if custom_filename:
             pdf_kwargs['custom_filename'] = custom_filename
+        pdf_kwargs = _apply_custom_drive_destination(request, pdf_kwargs)
         
         # Générer le PDF et le stocker dans AWS S3
         success, message, s3_file_path, conflict_detected = pdf_manager.generate_andStore_pdf(
@@ -1285,7 +1308,8 @@ def generate_facture_pdf_drive(request):
             facture_id=facture_id,
             chantier_id=chantier_id,
             chantier_name=chantier_name,
-            numero=numero
+            numero=numero,
+            **_apply_custom_drive_destination(request, {}),
         )
         
         if success:
@@ -1318,3 +1342,64 @@ def generate_facture_pdf_drive(request):
         error_msg = f'Erreur inattendue: {str(e)}'
         print(f"ERREUR: {error_msg}")
         return JsonResponse({'error': error_msg}, status=500)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def preview_document_drive_folder(request):
+    """Retourne le dossier Drive utilisé par défaut pour un type de document."""
+    document_type = (request.GET.get('document_type') or '').strip()
+    if not document_type:
+        return JsonResponse({'error': 'document_type est requis'}, status=400)
+
+    if document_type == 'rapport_intervention':
+        rapport_id = request.GET.get('rapport_id')
+        if not rapport_id:
+            return JsonResponse({'success': True, 'folder_path': "RAPPORT D'INTERVENTIONS"})
+        try:
+            from .models import RapportIntervention
+            from .views_rapport import rapport_default_drive_folder
+            rapport = RapportIntervention.objects.select_related(
+                'chantier', 'residence'
+            ).get(pk=rapport_id)
+            return JsonResponse({
+                'success': True,
+                'folder_path': rapport_default_drive_folder(rapport),
+            })
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)}, status=400)
+
+    if document_type == 'rapport_bpu':
+        rapport_id = request.GET.get('rapport_id')
+        if not rapport_id:
+            return JsonResponse({'success': True, 'folder_path': 'rapports_bpu'})
+        try:
+            from .models_bpu import RapportBpu
+            from .models import Devis
+            from .rapport_bpu_pdf import dossier_par_defaut
+            rapport = RapportBpu.objects.select_related('devis', 'devis__chantier').get(pk=rapport_id)
+            devis = None
+            devis_id = request.GET.get('devis_id')
+            if devis_id:
+                devis = Devis.objects.select_related('chantier').filter(pk=devis_id).first()
+            return JsonResponse({
+                'success': True,
+                'folder_path': dossier_par_defaut(rapport, devis),
+            })
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)}, status=400)
+
+    societe_name = request.GET.get('societe_name') or 'Société par défaut'
+    kwargs = {}
+    for key in (
+        'chantier_id', 'chantier_name', 'appel_offres_id', 'appel_offres_name',
+        'fournisseur_name', 'sous_traitant_name', 'custom_path', 'week', 'year', 'month',
+    ):
+        value = request.GET.get(key)
+        if value:
+            kwargs[key] = value
+    try:
+        folder = pdf_manager.get_s3_folder_path(document_type, societe_name, **kwargs)
+        return JsonResponse({'success': True, 'folder_path': folder})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=400)

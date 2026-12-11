@@ -132,12 +132,16 @@ manage_django() {
     # Créer les dossiers nécessaires avant collectstatic
     mkdir -p staticfiles/frontend
 
+    # Icônes carrées exigées par Chrome Android (à partir du logo du client)
+    python scripts/generate_pwa_icons.py || true
+
     # Collecte des fichiers statiques
     python manage.py collectstatic --noinput --clear
 
     # Copier les fichiers qui ne sont pas dans STATICFILES_DIRS
     # (frontend/static/ root n'est pas inclus dans les settings, seulement frontend/static/frontend/)
-    for f in manifest.json manifest_rapports.json; do
+    # Les icônes sont aussi recopiées sans hash : le manifeste pointe vers /static/icon-*.png
+    for f in manifest.json manifest_rapports.json icon-192.png icon-512.png icon-maskable-512.png; do
         if [ -f "frontend/static/$f" ]; then
             cp -f "frontend/static/$f" "staticfiles/$f"
             log "   → staticfiles/$f copié"

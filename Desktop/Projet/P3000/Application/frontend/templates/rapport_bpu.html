@@ -1,0 +1,123 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <title>Rapport BPU</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Roboto', Arial, sans-serif;
+            font-size: 11pt;
+            color: #333;
+            background: #fff;
+            width: 210mm;
+            margin: 0 auto;
+            padding: 12mm;
+            line-height: 1.4;
+        }
+        @page { size: A4; margin: 10mm; }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .header img { max-height: 90px; max-width: 180px; object-fit: contain; }
+        .header-logos { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+        .report-title {
+            text-align: center;
+            font-size: 22pt;
+            font-weight: 700;
+            text-decoration: underline;
+            margin: 8px 0 16px;
+        }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+        .info-block { background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 6px; padding: 12px; }
+        .info-block h3 {
+            font-size: 10pt; font-weight: 700; text-transform: uppercase;
+            border-bottom: 1px solid #e0e0e0; margin-bottom: 8px; padding-bottom: 4px;
+        }
+        .info-row { display: flex; margin-bottom: 3px; }
+        .info-label { min-width: 110px; color: #666; font-weight: 500; }
+        .partie { margin-top: 16px; page-break-inside: avoid; }
+        .partie-titre {
+            background: #000; color: #fff; padding: 8px 14px;
+            border-radius: 6px 6px 0 0; font-weight: 700;
+        }
+        .sous { font-size: 9pt; color: #555; padding: 6px 14px 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #e0e0e0; padding: 6px 8px; text-align: left; vertical-align: top; }
+        th { background: #f3f3f3; font-size: 9pt; }
+        td.num, th.num { text-align: right; white-space: nowrap; }
+        .code { font-size: 8pt; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <img src="{% static 'logo.png' %}" alt="Logo" />
+        {% if logo_urls %}
+        <div class="header-logos">
+            {% for url in logo_urls %}
+                <img src="{{ url }}" alt="Logo" />
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    <h1 class="report-title">{{ rapport.libelle|default:"Rapport de prestations" }}</h1>
+    <div class="info-grid">
+        <div class="info-block">
+            <h3>Chantier</h3>
+            <div class="info-row"><span class="info-label">Client</span><span>{{ societe_nom|default:"-" }}</span></div>
+            <div class="info-row"><span class="info-label">Chantier</span><span>{{ chantier_nom|default:"-" }}</span></div>
+            <div class="info-row"><span class="info-label">Devis</span><span>{{ devis_numero|default:"-" }}</span></div>
+        </div>
+        <div class="info-block">
+            <h3>Rapport</h3>
+            <div class="info-row"><span class="info-label">Date</span><span>{{ rapport.date|date:"d/m/Y" }}</span></div>
+            <div class="info-row"><span class="info-label">Agent</span><span>{{ auteur|default:"-" }}</span></div>
+        </div>
+    </div>
+
+    {% for groupe in groupes %}
+    <section class="partie">
+        <div class="partie-titre">{{ groupe.partie|default:"Prestations" }}</div>
+        {% if groupe.sous_partie or groupe.sous_sous_partie %}
+        <div class="sous">
+            {{ groupe.sous_partie }}{% if groupe.sous_sous_partie %} — {{ groupe.sous_sous_partie }}{% endif %}
+        </div>
+        {% endif %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Prestation</th>
+                    <th class="num">Qté</th>
+                    <th>Unité</th>
+                    <th class="num">PU HT</th>
+                    <th class="num">PU HT −15 %</th>
+                    <th class="num">Col. G</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ligne in groupe.lignes %}
+                <tr>
+                    <td class="code">{{ ligne.code }}</td>
+                    <td>{{ ligne.libelle }}</td>
+                    <td class="num">{{ ligne.quantite }}</td>
+                    <td>{{ ligne.unite }}</td>
+                    <td class="num">{{ ligne.pu_ht }} €</td>
+                    <td class="num">{{ ligne.pu_ht_moins_15 }} €</td>
+                    <td class="num">{{ ligne.pu_ht_col_g }} €</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% empty %}
+    <p>Aucune prestation.</p>
+    {% endfor %}
+</body>
+</html>

@@ -135,3 +135,24 @@ def static_files_status(request):
     return HttpResponse(f"<pre>{status}</pre>", content_type="text/html")
 
 
+# Pas de cache : Chrome exige un service worker à la racine pour proposer
+# « Installer l'application ». Le fetch est volontairement vide pour ne rien
+# mettre en cache et toujours servir la dernière version du site.
+SERVICE_WORKER_JS = """\
+self.addEventListener('install', function () {
+  self.skipWaiting();
+});
+self.addEventListener('activate', function (event) {
+  event.waitUntil(self.clients.claim());
+});
+self.addEventListener('fetch', function () {});
+"""
+
+
+@never_cache
+def service_worker(request):
+    response = HttpResponse(SERVICE_WORKER_JS, content_type="application/javascript")
+    response["Service-Worker-Allowed"] = "/"
+    return response
+
+

@@ -18,6 +18,13 @@ import {
 import React, { useEffect, useState } from "react";
 import { generatePDFDrive } from "../utils/universalDriveGenerator";
 
+const keepChosenDriveFolder = (documentData, conflictData) => ({
+  ...documentData,
+  ...(conflictData?.customPath ? { customPath: conflictData.customPath } : {}),
+  ...(conflictData?.customPathIsFull ? { customPathIsFull: true } : {}),
+  skipDriveDestination: true,
+});
+
 const GlobalConflictModal = () => {
   const [open, setOpen] = useState(false);
   const [conflictData, setConflictData] = useState(null);
@@ -288,7 +295,7 @@ const GlobalConflictModal = () => {
         // Utiliser le système universel avec force_replace = true
         await generatePDFDrive(
           conflictData.documentType,
-          documentData,
+          keepChosenDriveFolder(documentData, conflictData),
           {
             onSuccess: (response) => {
 
@@ -469,7 +476,7 @@ const GlobalConflictModal = () => {
         // Utiliser le système universel avec custom_filename (pas de force_replace)
         await generatePDFDrive(
           conflictData.documentType,
-          documentData,
+          keepChosenDriveFolder(documentData, conflictData),
           {
             onSuccess: (response) => {
               // Afficher une notification de succès

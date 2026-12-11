@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { getDocumentConfig, buildDocumentUrl } from '../config/documentTypeConfig';
+import { requestDriveDestination } from '../utils/driveDestinationPrompt';
 
 /**
  * Hook pour régénérer un PDF dans le Drive
@@ -45,6 +46,21 @@ export const useRegeneratePDF = (documentType) => {
       }
     }
 
+    const previewParams = {
+      document_type:
+        documentType === "rapport_vigik_plus" ? "rapport_intervention" : documentType,
+      ...config.buildParams(documentData),
+    };
+    delete previewParams.force_replace;
+
+    const choice = await requestDriveDestination({
+      documentLabel: config.label,
+      previewParams,
+    });
+    if (!choice || choice.cancelled) {
+      return { cancelled: true };
+    }
+
     setIsLoading(true);
     setError(null);
     setSuccess(false);
@@ -56,7 +72,14 @@ export const useRegeneratePDF = (documentType) => {
       });
 
       // Construire l'URL avec les paramètres
-      const url = buildDocumentUrl(documentType, documentData);
+      let url = buildDocumentUrl(documentType, documentData);
+      if (choice.mode === "custom" && choice.path) {
+        const extra = new URLSearchParams({
+          custom_path: choice.path,
+          custom_path_is_full: "true",
+        });
+        url += `${url.includes("?") ? "&" : "?"}${extra.toString()}`;
+      }
 
       console.log('📡 Appel API:', url);
 
