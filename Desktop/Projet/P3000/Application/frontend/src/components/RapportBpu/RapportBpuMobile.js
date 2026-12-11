@@ -15,6 +15,7 @@ const RapportBpuMobile = () => {
   const autorise = getUserMobileAccess(user).can_access_rapports_bpu;
   const [rapports, setRapports] = useState([]);
   const [rapport, setRapport] = useState(null);
+  const [filtre, setFiltre] = useState("");
   const [recherche, setRecherche] = useState("");
   const [resultats, setResultats] = useState([]);
   const [erreur, setErreur] = useState("");
@@ -89,6 +90,21 @@ const RapportBpuMobile = () => {
 
   const groupes = useMemo(() => grouper(resultats), [resultats]);
 
+  const visibles = useMemo(() => {
+    const q = filtre.trim().toLowerCase();
+    if (!q) return rapports;
+    return rapports.filter((item) => {
+      const jour = String(item.date || "").slice(0, 10);
+      const [annee, mois, jourMois] = jour.split("-");
+      const dateCourte = annee && mois && jourMois ? `${jourMois}/${mois}/${annee}` : "";
+      const nom = item.libelle || `Rapport du ${dateFr(item.date)}`;
+      return [nom, item.date, dateFr(item.date), dateCourte, item.auteur_nom]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [filtre, rapports]);
+
   const creer = async () => {
     const res = await axios.post("/api/rapports-bpu/", {
       libelle: "",
@@ -141,7 +157,7 @@ const RapportBpuMobile = () => {
 
   if (!authLoading && !autorise) {
     return (
-      <Box sx={{ minHeight: "100vh", bgcolor: bpu.page, px: 2, py: 4 }}>
+      <Box sx={{ position: "fixed", inset: 0, overflowY: "auto", bgcolor: bpu.page, px: 2, py: 4 }}>
         <EtatVide
           titre="Rapports BPU indisponibles"
           texte="Ce compte n'a pas accès aux rapports BPU sur l'application mobile."
@@ -158,7 +174,9 @@ const RapportBpuMobile = () => {
   return (
     <Box
       sx={{
-        minHeight: "100vh",
+        position: "fixed",
+        inset: 0,
+        overflowY: "auto",
         bgcolor: bpu.page,
         px: 2,
         pt: "max(16px, env(safe-area-inset-top))",
@@ -195,11 +213,21 @@ const RapportBpuMobile = () => {
           >
             Nouveau rapport
           </Button>
+          <Box sx={{ mb: 2 }}>
+            <ChampRecherche
+              placeholder="Nom, date ou agent"
+              value={filtre}
+              onChange={(e) => setFiltre(e.target.value)}
+            />
+          </Box>
           {!chargement && rapports.length === 0 && !erreur && (
             <EtatVide titre="Aucun rapport" texte="Le bouton ci-dessus crée le relevé du jour." />
           )}
+          {!chargement && rapports.length > 0 && visibles.length === 0 && (
+            <EtatVide titre="Aucun rapport" texte="Aucun relevé ne correspond à cette recherche." />
+          )}
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
-            {rapports.map((item) => (
+            {visibles.map((item) => (
               <Box
                 key={item.id}
                 role="button"
