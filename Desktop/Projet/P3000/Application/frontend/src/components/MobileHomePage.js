@@ -21,7 +21,7 @@ const SECTIONS = [
     gradient: "linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)",
   },
   {
-    key: "can_access_rapports",
+    key: "can_access_rapports_bpu",
     label: "Rapport BPU",
     description: "Prestations réalisées",
     icon: RapportsIcon,

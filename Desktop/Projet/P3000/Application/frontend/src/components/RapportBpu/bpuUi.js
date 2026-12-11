@@ -1,6 +1,8 @@
 import SearchIcon from "@mui/icons-material/Search";
-import { Box, InputAdornment, TextField, Typography } from "@mui/material";
+import { Autocomplete, Box, InputAdornment, TextField, Typography } from "@mui/material";
 import React from "react";
+
+export const UNITES = ["FFT", "u", "m2", "ml"];
 
 export const bpu = {
   page: "#f4f7fb",
@@ -198,5 +200,35 @@ export function Pastille({ children, tone = "blue" }) {
     >
       {children}
     </Box>
+  );
+}
+
+export function ChampUnite({ value, onChange, onCommit, sx }) {
+  return (
+    <Autocomplete
+      freeSolo
+      size="small"
+      options={UNITES}
+      value={value || ""}
+      onChange={(event, choix) => {
+        const unite = (typeof choix === "string" ? choix : "").trim();
+        onChange(unite);
+        if (unite) onCommit(unite);
+      }}
+      onInputChange={(event, saisie, raison) => {
+        if (raison === "input") onChange(saisie);
+      }}
+      sx={{ width: 150, ...sx }}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label="Unité"
+          onBlur={(event) => {
+            const unite = (event.target.value || "").trim();
+            if (unite && unite !== value) onCommit(unite);
+          }}
+        />
+      )}
+    />
   );
 }

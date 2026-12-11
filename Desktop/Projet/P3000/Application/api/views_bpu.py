@@ -44,7 +44,7 @@ def peut_voir_rapports(user):
     if est_staff(user):
         return True
     acces = getattr(user, "mobile_access", None)
-    return bool(acces and acces.can_access_rapports)
+    return bool(acces and acces.can_access_rapports_bpu)
 
 
 def _refuser_si_pas_rapport(request):

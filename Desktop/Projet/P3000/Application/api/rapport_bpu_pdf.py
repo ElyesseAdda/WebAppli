@@ -158,12 +158,37 @@ def _enregistrer_pdf(rapport, chemin, cle, request):
     }
 
 
+def dossier_demande(request):
+    """Dossier choisi dans le modal Drive, utilisé tel quel."""
+    data = getattr(request, "data", None) or {}
+    chemin = str(data.get("custom_path") or "").strip().strip("/")
+    plein = data.get("custom_path_is_full")
+    if isinstance(plein, str):
+        plein = plein.lower() in {"1", "true", "yes", "oui"}
+    if chemin and plein:
+        return chemin
+    return ""
+
+
+def dossier_par_defaut(rapport, devis=None):
+    """Dossier proposé : DEVIS du chantier si un devis est lié, sinon rapports_bpu."""
+    devis = devis if devis is not None else (rapport.devis if rapport.devis_id else None)
+    chantier = getattr(devis, "chantier", None) if devis is not None else None
+    if chantier is not None:
+        base = (chantier.get_drive_path() or "").strip("/")
+        if base:
+            return f"Chantiers/{base}/DEVIS"
+    if rapport.devis_id:
+        return ""
+    return "rapports_bpu"
+
+
 def _deposer_rapport_seul(rapport, request):
     """PDF du rapport seul, tant qu'aucun devis n'est lié."""
     chemin = None
     try:
         chemin = _pdf_rapport_temporaire(rapport, request)
-        dossier = "rapports_bpu"
+        dossier = dossier_demande(request) or "rapports_bpu"
         create_s3_folder_recursive(dossier)
         titre = rapport.libelle or str(rapport.date)
         nom = normalize_filename(f"Rapport BPU {rapport.id} {titre}") + ".pdf"
@@ -199,11 +224,9 @@ def deposer_pdf_combine(rapport, request):
         os.close(fd)
         _fusionner(chemin_devis, chemin_rapport, chemin_fusion)
 
-        chantier = rapport.devis.chantier
-        base = (chantier.get_drive_path() or "").strip("/")
-        if not base:
+        dossier = dossier_demande(request) or dossier_par_defaut(rapport)
+        if not dossier:
             return {"success": False, "error": "Ce chantier n'a pas de dossier Drive."}
-        dossier = f"Chantiers/{base}/DEVIS"
         create_s3_folder_recursive(dossier)
         nom = normalize_filename(f"Devis et rapport {rapport.devis.numero}") + ".pdf"
         return _enregistrer_pdf(rapport, chemin_fusion, f"{dossier}/{nom}", request)

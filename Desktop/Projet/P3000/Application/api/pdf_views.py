@@ -1369,6 +1369,26 @@ def preview_document_drive_folder(request):
         except Exception as e:
             return JsonResponse({'success': False, 'error': str(e)}, status=400)
 
+    if document_type == 'rapport_bpu':
+        rapport_id = request.GET.get('rapport_id')
+        if not rapport_id:
+            return JsonResponse({'success': True, 'folder_path': 'rapports_bpu'})
+        try:
+            from .models_bpu import RapportBpu
+            from .models import Devis
+            from .rapport_bpu_pdf import dossier_par_defaut
+            rapport = RapportBpu.objects.select_related('devis', 'devis__chantier').get(pk=rapport_id)
+            devis = None
+            devis_id = request.GET.get('devis_id')
+            if devis_id:
+                devis = Devis.objects.select_related('chantier').filter(pk=devis_id).first()
+            return JsonResponse({
+                'success': True,
+                'folder_path': dossier_par_defaut(rapport, devis),
+            })
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)}, status=400)
+
     societe_name = request.GET.get('societe_name') or 'Société par défaut'
     kwargs = {}
     for key in (

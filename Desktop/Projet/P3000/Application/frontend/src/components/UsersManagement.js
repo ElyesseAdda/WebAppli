@@ -94,6 +94,7 @@ const UsersManagement = () => {
   const [mobileAccessLoading, setMobileAccessLoading] = useState(false);
   const [mobileAccessData, setMobileAccessData] = useState({
     can_access_rapports: false,
+    can_access_rapports_bpu: false,
     can_access_distributeur: false,
     can_access_drive: false,
   });
@@ -403,6 +404,7 @@ const UsersManagement = () => {
       const response = await axios.get(`/auth/users/${targetUser.id}/mobile-access/`);
       setMobileAccessData(response.data?.mobile_access ?? {
         can_access_rapports: false,
+        can_access_rapports_bpu: false,
         can_access_distributeur: false,
         can_access_drive: false,
       });
@@ -417,7 +419,12 @@ const UsersManagement = () => {
   const closeMobileAccessDialog = () => {
     setMobileAccessDialogOpen(false);
     setMobileAccessUser(null);
-    setMobileAccessData({ can_access_rapports: false, can_access_distributeur: false, can_access_drive: false });
+    setMobileAccessData({
+      can_access_rapports: false,
+      can_access_rapports_bpu: false,
+      can_access_distributeur: false,
+      can_access_drive: false,
+    });
   };
 
   const handleSaveMobileAccess = async () => {
@@ -642,6 +649,7 @@ const UsersManagement = () => {
                             <Tooltip
                               title={[
                                 user.mobile_access.can_access_rapports ? "Rapports" : null,
+                                user.mobile_access.can_access_rapports_bpu ? "Rapports BPU" : null,
                                 user.mobile_access.can_access_distributeur ? "Distributeur" : null,
                                 user.mobile_access.can_access_drive ? "Drive" : null,
                               ].filter(Boolean).join(", ") || "Aucun accès mobile"}
@@ -652,11 +660,13 @@ const UsersManagement = () => {
                                 icon={<PhoneAndroidIcon style={{ fontSize: 12 }} />}
                                 label={[
                                   user.mobile_access.can_access_rapports ? "R" : null,
+                                  user.mobile_access.can_access_rapports_bpu ? "BPU" : null,
                                   user.mobile_access.can_access_distributeur ? "D" : null,
                                   user.mobile_access.can_access_drive ? "Drive" : null,
                                 ].filter(Boolean).join("/") || "—"}
                                 color={
                                   user.mobile_access.can_access_rapports ||
+                                  user.mobile_access.can_access_rapports_bpu ||
                                   user.mobile_access.can_access_distributeur ||
                                   user.mobile_access.can_access_drive
                                     ? "info"
@@ -912,6 +922,7 @@ const UsersManagement = () => {
               <Stack spacing={1}>
                 {[
                   { key: "can_access_rapports", label: "Rapports d'intervention" },
+                  { key: "can_access_rapports_bpu", label: "Rapports BPU" },
                   { key: "can_access_distributeur", label: "Distributeur" },
                   { key: "can_access_drive", label: "Drive" },
                 ].map(({ key, label }) => (

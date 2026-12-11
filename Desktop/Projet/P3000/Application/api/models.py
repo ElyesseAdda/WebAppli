@@ -4379,6 +4379,7 @@ class UserMobileAccess(models.Model):
     """Droits d'accès aux sections mobiles (PWA) par utilisateur."""
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='mobile_access')
     can_access_rapports = models.BooleanField(default=False, verbose_name="Accès Rapports")
+    can_access_rapports_bpu = models.BooleanField(default=False, verbose_name="Accès Rapports BPU")
     can_access_distributeur = models.BooleanField(default=False, verbose_name="Accès Distributeur")
     can_access_drive = models.BooleanField(default=False, verbose_name="Accès Drive")
 

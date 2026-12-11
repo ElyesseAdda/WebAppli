@@ -5,9 +5,14 @@ import RemoveIcon from "@mui/icons-material/Remove";
 import { Box, Button, FormControl, IconButton, InputLabel, MenuItem, Select, Snackbar, TextField, Typography } from "@mui/material";
 import axios from "axios";
 import React, { useEffect, useMemo, useState } from "react";
-import { ChampRecherche, EtatVide, Pastille, bpu, carteSx, dateFr, grouper, lisible } from "./bpuUi";
+import { useNavigate } from "react-router-dom";
+import { getUserMobileAccess, useAuth } from "../../hooks/useAuth";
+import { ChampRecherche, ChampUnite, EtatVide, Pastille, bpu, carteSx, dateFr, grouper, lisible } from "./bpuUi";
 
 const RapportBpuMobile = () => {
+  const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
+  const autorise = getUserMobileAccess(user).can_access_rapports_bpu;
   const [rapports, setRapports] = useState([]);
   const [rapport, setRapport] = useState(null);
   const [recherche, setRecherche] = useState("");
@@ -38,14 +43,22 @@ const RapportBpuMobile = () => {
   };
 
   useEffect(() => {
+    if (authLoading || !autorise) return undefined;
     axios.get("/api/rapports-bpu/agents/").then((res) => setAgents(res.data || [])).catch(() => {});
-  }, []);
+    return undefined;
+  }, [authLoading, autorise]);
 
   useEffect(() => {
+    if (authLoading) return undefined;
+    if (!autorise) {
+      setChargement(false);
+      return undefined;
+    }
     chargerListe()
       .catch(() => setErreur("Impossible de charger les rapports."))
       .finally(() => setChargement(false));
-  }, []);
+    return undefined;
+  }, [authLoading, autorise]);
 
   useEffect(() => {
     const q = recherche.trim();
@@ -125,6 +138,22 @@ const RapportBpuMobile = () => {
     const suivante = Math.max(0.01, Math.round((actuelle + delta) * 100) / 100);
     modifier(ligne, { quantite: suivante });
   };
+
+  if (!authLoading && !autorise) {
+    return (
+      <Box sx={{ minHeight: "100vh", bgcolor: bpu.page, px: 2, py: 4 }}>
+        <EtatVide
+          titre="Rapports BPU indisponibles"
+          texte="Ce compte n'a pas accès aux rapports BPU sur l'application mobile."
+          action={
+            <Button variant="contained" onClick={() => navigate("/mobile-home")} sx={{ textTransform: "none", fontWeight: 700 }}>
+              Retour
+            </Button>
+          }
+        />
+      </Box>
+    );
+  }
 
   return (
     <Box
@@ -376,16 +405,14 @@ const RapportBpuMobile = () => {
                         <AddIcon />
                       </IconButton>
                     </Box>
-                    <TextField
-                      label="Unité"
+                    <ChampUnite
                       value={ligne.unite}
-                      onChange={(e) => {
-                        const lignes = rapport.lignes.map((l) => (l.id === ligne.id ? { ...l, unite: e.target.value } : l));
+                      onChange={(unite) => {
+                        const lignes = rapport.lignes.map((l) => (l.id === ligne.id ? { ...l, unite } : l));
                         setRapport({ ...rapport, lignes });
                       }}
-                      onBlur={(e) => modifier(ligne, { unite: e.target.value })}
-                      size="small"
-                      sx={{ flex: 1, "& .MuiOutlinedInput-root": { borderRadius: "12px", bgcolor: "#fff" } }}
+                      onCommit={(unite) => modifier(ligne, { unite })}
+                      sx={{ flex: 1, width: "auto", "& .MuiOutlinedInput-root": { borderRadius: "12px", bgcolor: "#fff" } }}
                     />
                     <IconButton aria-label="Retirer" onClick={() => retirer(ligne)} sx={{ color: "#b42318", bgcolor: "#fdecec" }}>
                       <DeleteOutlineIcon />

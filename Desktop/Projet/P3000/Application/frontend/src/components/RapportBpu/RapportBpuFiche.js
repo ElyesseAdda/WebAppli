@@ -10,6 +10,7 @@ import {
   Box,
   Button,
   Checkbox,
+  CircularProgress,
   FormControl,
   IconButton,
   InputLabel,
@@ -22,7 +23,8 @@ import axios from "axios";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { userHasAppAdminAccess } from "../../hooks/useAuth";
-import { ChampRecherche, Pastille, bpu, boutonContourSurBleuSx, boutonSurBleuSx, carteSx, euro, grouper, lisible } from "./bpuUi";
+import { requestDriveDestination } from "../../utils/driveDestinationPrompt";
+import { ChampRecherche, ChampUnite, Pastille, bpu, boutonContourSurBleuSx, boutonSurBleuSx, carteSx, euro, grouper, lisible } from "./bpuUi";
 import RecadrageLogoBpu, { lireImagePourRecadrage } from "./RecadrageLogoBpu";
 
 const boutonSx = {
@@ -51,12 +53,31 @@ const RapportBpuFiche = ({ user }) => {
   const [message, setMessage] = useState("");
   const [erreur, setErreur] = useState("");
   const [generation, setGeneration] = useState(false);
+  const [suiviPdf, setSuiviPdf] = useState(null);
   const devisIdRef = useRef(null);
+  const devisSauvegarde = useRef(null);
+
+  const memoriserDevis = (data) => {
+    devisSauvegarde.current = data?.devis ?? null;
+  };
 
   const charger = async () => {
     const res = await axios.get(`/api/rapports-bpu/${id}/`);
     setRapport(res.data);
+    memoriserDevis(res.data);
   };
+
+  const texteCours = (avecDevis) => (
+    avecDevis
+      ? "Régénération en cours. Le devis et le rapport sont en préparation."
+      : "Génération en cours. Le rapport est en préparation."
+  );
+
+  const texteTermine = (avecDevis) => (
+    avecDevis
+      ? "Terminé. Le PDF a été déposé dans le Drive, devis compris."
+      : "Terminé. Le PDF du rapport a été généré."
+  );
 
   useEffect(() => {
     charger().catch(() => setErreur("Rapport introuvable."));
@@ -174,27 +195,60 @@ const RapportBpuFiche = ({ user }) => {
     setErreur("");
     setMessage("");
     const corps = { libelle: rapport.libelle, date: rapport.date, auteur: rapport.auteur || null };
+    const devisChange = staff
+      && String(devisIdRef.current || "") !== String(devisSauvegarde.current || "")
+      && Boolean(devisIdRef.current);
     if (staff) {
       corps.devis = devisIdRef.current;
       corps.logos = rapport.logos || [];
     }
+    if (devisChange) {
+      setGeneration(true);
+      setSuiviPdf({ phase: "cours", texte: texteCours(true) });
+    } else {
+      setSuiviPdf(null);
+    }
     try {
       const res = await axios.patch(`/api/rapports-bpu/${id}/`, corps);
       setRapport(res.data);
+      memoriserDevis(res.data);
       const pdf = res.data.pdf_generation;
-      if (pdf?.success) setMessage("Devis lié. Le PDF combiné est dans le Drive.");
-      else if (pdf && !pdf.success) setErreur(pdf.error || "Le PDF n'a pas pu être généré.");
-      else setMessage("Rapport enregistré.");
+      if (pdf?.success) setSuiviPdf({ phase: "termine", texte: texteTermine(true) });
+      else if (pdf && !pdf.success) {
+        setSuiviPdf(null);
+        setErreur(pdf.error || "Le PDF n'a pas pu être généré.");
+      } else {
+        setSuiviPdf(null);
+        setMessage("Rapport enregistré.");
+      }
     } catch (e) {
+      setSuiviPdf(null);
       setErreur(e.response?.data?.error || "Enregistrement impossible.");
+    } finally {
+      if (devisChange) setGeneration(false);
     }
   };
 
   const generer = async () => {
     setErreur("");
     setMessage("");
+    const choix = await requestDriveDestination({
+      documentLabel: "Rapport BPU",
+      documentName: rapport.libelle || `Rapport du ${rapport.date || ""}`,
+      previewParams: {
+        document_type: "rapport_bpu",
+        rapport_id: id,
+        devis_id: devisIdRef.current || "",
+      },
+    });
+    if (!choix || choix.cancelled) return;
+
+    const destination = choix.mode === "custom" && choix.path
+      ? { custom_path: choix.path, custom_path_is_full: true }
+      : {};
     setGeneration(true);
     const avecDevis = Boolean(devisIdRef.current);
+    setSuiviPdf({ phase: "cours", texte: texteCours(avecDevis) });
     try {
       const sauve = await axios.patch(`/api/rapports-bpu/${id}/`, {
         libelle: rapport.libelle,
@@ -202,20 +256,25 @@ const RapportBpuFiche = ({ user }) => {
         auteur: rapport.auteur || null,
         devis: devisIdRef.current,
         logos: rapport.logos || [],
+        ...destination,
       });
       setRapport(sauve.data);
+      memoriserDevis(sauve.data);
       if (sauve.data.pdf_generation?.success) {
-        setMessage(avecDevis ? "PDF déposé dans le Drive, devis compris." : "PDF du rapport généré.");
+        setSuiviPdf({ phase: "termine", texte: texteTermine(avecDevis) });
         return;
       }
       if (sauve.data.pdf_generation && !sauve.data.pdf_generation.success) {
+        setSuiviPdf(null);
         setErreur(sauve.data.pdf_generation.error || "Le PDF n'a pas pu être généré.");
         return;
       }
-      const res = await axios.post(`/api/rapports-bpu/${id}/generer-pdf/`);
+      const res = await axios.post(`/api/rapports-bpu/${id}/generer-pdf/`, destination);
       setRapport(res.data.rapport);
-      setMessage(avecDevis ? "PDF déposé dans le Drive, devis compris." : "PDF du rapport généré.");
+      memoriserDevis(res.data.rapport);
+      setSuiviPdf({ phase: "termine", texte: texteTermine(avecDevis) });
     } catch (e) {
+      setSuiviPdf(null);
       setErreur(e.response?.data?.error || "Génération impossible.");
     } finally {
       setGeneration(false);
@@ -313,18 +372,18 @@ const RapportBpuFiche = ({ user }) => {
             </Box>
           </Box>
           <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
-            <Button variant="contained" startIcon={<SaveOutlinedIcon />} onClick={enregistrer} sx={boutonSurBleuSx}>
+            <Button variant="contained" startIcon={<SaveOutlinedIcon />} onClick={enregistrer} disabled={generation} sx={boutonSurBleuSx}>
               Enregistrer
             </Button>
             {staff && (
               <Button
                 variant="outlined"
-                startIcon={<PictureAsPdfIcon />}
+                startIcon={generation ? <CircularProgress size={16} sx={{ color: "#fff" }} /> : <PictureAsPdfIcon />}
                 onClick={generer}
                 disabled={generation}
                 sx={boutonContourSurBleuSx}
               >
-                {generation ? "Génération…" : rapport.pdf_url ? "Régénérer le PDF" : "Générer le PDF"}
+                {generation ? "Régénération en cours…" : rapport.pdf_url ? "Régénérer le PDF" : "Générer le PDF"}
               </Button>
             )}
             {rapport.pdf_url && (
@@ -341,8 +400,23 @@ const RapportBpuFiche = ({ user }) => {
           </Box>
         </Box>
 
-        {message && <Alert severity="success" sx={{ borderRadius: "12px" }}>{message}</Alert>}
-        {erreur && <Alert severity="error" sx={{ borderRadius: "12px" }}>{erreur}</Alert>}
+        {suiviPdf?.phase === "cours" && (
+          <Alert
+            role="status"
+            severity="info"
+            icon={<CircularProgress size={18} />}
+            sx={{ borderRadius: "12px", bgcolor: "#fff", color: bpu.ink, "& .MuiAlert-icon": { color: bpu.blue, alignItems: "center" } }}
+          >
+            {suiviPdf.texte}
+          </Alert>
+        )}
+        {suiviPdf?.phase === "termine" && (
+          <Alert role="status" severity="success" sx={{ borderRadius: "12px", bgcolor: "#fff" }}>
+            {suiviPdf.texte}
+          </Alert>
+        )}
+        {message && <Alert severity="success" sx={{ borderRadius: "12px", bgcolor: "#fff" }}>{message}</Alert>}
+        {erreur && <Alert severity="error" sx={{ borderRadius: "12px", bgcolor: "#fff" }}>{erreur}</Alert>}
 
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: staff ? "1fr 1fr" : "1fr" }, gap: 2 }}>
           <Box sx={{ ...carteSx, p: 2.25, display: "flex", flexDirection: "column", gap: 2 }}>
@@ -599,13 +673,10 @@ const RapportBpuFiche = ({ user }) => {
                       size="small"
                       sx={{ width: 120 }}
                     />
-                    <TextField
-                      label="Unité"
+                    <ChampUnite
                       value={ligne.unite}
-                      onChange={(e) => majLigne(ligne, "unite", e.target.value)}
-                      onBlur={(e) => modifierLigne(ligne, { unite: e.target.value })}
-                      size="small"
-                      sx={{ width: 120 }}
+                      onChange={(unite) => majLigne(ligne, "unite", unite)}
+                      onCommit={(unite) => modifierLigne(ligne, { unite })}
                     />
                   </Box>
                 </Box>
