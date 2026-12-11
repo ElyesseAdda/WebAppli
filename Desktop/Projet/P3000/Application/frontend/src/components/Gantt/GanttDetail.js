@@ -32,6 +32,7 @@ import {
   Typography,
 } from "@mui/material";
 import axios from "axios";
+import { requestDriveDestination } from "../../utils/driveDestinationPrompt";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ColorPicker from "../Devis/LignesSpeciales/ColorPicker";
@@ -463,8 +464,28 @@ const GanttDetail = () => {
   const enregistrerDansDrive = async () => {
     if (modifie) await enregistrer(true);
     try {
+      const choice = await requestDriveDestination({
+        documentLabel: "Diagramme de Gantt",
+        documentName: diagramme?.nom || "",
+        previewParams: {
+          document_type: "gantt",
+          chantier_id: diagramme?.chantier || "",
+          chantier_name: chantierSelectionne?.chantier_name || chantierSelectionne?.nom || "",
+          societe_name:
+            chantierSelectionne?.societe?.nom_societe ||
+            chantierSelectionne?.societe?.nom ||
+            "",
+          year: new Date().getFullYear(),
+        },
+      });
+      if (!choice || choice.cancelled) return;
+      const params = { diagramme_id: id };
+      if (choice.mode === "custom" && choice.path) {
+        params.custom_path = choice.path;
+        params.custom_path_is_full = "true";
+      }
       const res = await axios.get("/api/generate-gantt-pdf-drive/", {
-        params: { diagramme_id: id },
+        params,
       });
       if (res.data.success) setMessage("PDF enregistré dans le Drive.");
       else setErreur(res.data.error || "Enregistrement Drive impossible.");

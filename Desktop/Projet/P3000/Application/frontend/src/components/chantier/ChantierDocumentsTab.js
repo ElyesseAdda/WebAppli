@@ -4,6 +4,7 @@ import { useSituationsManager } from "../../hooks/useSituationsManager";
 import ChantierListeDevis from "./ChantierListeDevis";
 import ChantierListeFactures from "./ChantierListeFactures";
 import ChantierListeAvenants from "./ChantierListeAvenants";
+import ChantierListeRapportsBpu from "./ChantierListeRapportsBpu";
 import ChantierListeSituation from "./ChantierListeSituation";
 
 const ChantierDocumentsTab = ({ chantierData, state, setState, isActive }) => {
@@ -208,6 +209,7 @@ const ChantierDocumentsTab = ({ chantierData, state, setState, isActive }) => {
             <Tab label="Devis" />
             <Tab label="Factures" />
             <Tab label="Avenants" />
+            <Tab label="Rapports" />
           </Tabs>
         </AppBar>
       </Box>
@@ -255,6 +257,9 @@ const ChantierDocumentsTab = ({ chantierData, state, setState, isActive }) => {
               setIsLoaded={setIsLoadedFactures}
               onSaveFilters={saveFiltersFactures}
             />
+          )}
+          {selectedTab === 4 && (
+            <ChantierListeRapportsBpu chantierData={chantierData} />
           )}
           {selectedTab === 3 && (
             <ChantierListeAvenants

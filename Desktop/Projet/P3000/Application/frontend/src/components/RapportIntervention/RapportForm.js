@@ -1884,7 +1884,11 @@ const RapportForm = ({
       showSnackbar("PDF genere avec succes");
       await loadRapport();
     } catch (err) {
-      showSnackbar("Erreur lors de la generation du PDF", "error");
+      if (err?.cancelled) {
+        showSnackbar("Enregistrement Drive annulé", "info");
+      } else {
+        showSnackbar("Erreur lors de la generation du PDF", "error");
+      }
     } finally {
       setPdfGenerating(false);
     }

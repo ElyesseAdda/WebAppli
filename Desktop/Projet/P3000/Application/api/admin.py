@@ -7,6 +7,10 @@ from .models import (
     Fournisseur,
     Magasin,
     Agence,
+    BpuForfaitLigne,
+    LogoRapportBpu,
+    RapportBpu,
+    RapportBpuLigne,
 )
 
 # Register your models here.
@@ -158,5 +162,41 @@ class AgenceAdmin(admin.ModelAdmin):
         if "delete_selected" in actions:
             del actions["delete_selected"]
         return actions
+
+
+@admin.register(BpuForfaitLigne)
+class BpuForfaitLigneAdmin(admin.ModelAdmin):
+    list_filter = ("catalogue", "partie", "unite", "masquee_mobile")
+    list_display = (
+        "code",
+        "libelle",
+        "partie",
+        "sous_partie",
+        "unite",
+        "pu_ht",
+        "pu_ht_moins_15",
+        "pu_ht_col_g",
+        "masquee_mobile",
+        "ordre",
+    )
+    search_fields = ("code", "libelle", "partie", "sous_partie", "sous_sous_partie")
+    ordering = ("ordre",)
+
+
+@admin.register(LogoRapportBpu)
+class LogoRapportBpuAdmin(admin.ModelAdmin):
+    list_display = ("nom", "par_defaut", "created_at")
+
+
+@admin.register(RapportBpu)
+class RapportBpuAdmin(admin.ModelAdmin):
+    list_display = ("id", "date", "libelle", "devis", "auteur")
+    raw_id_fields = ("devis", "auteur")
+
+
+@admin.register(RapportBpuLigne)
+class RapportBpuLigneAdmin(admin.ModelAdmin):
+    list_display = ("libelle", "quantite", "unite", "rapport")
+    raw_id_fields = ("rapport", "source")
 
 

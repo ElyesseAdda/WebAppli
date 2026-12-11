@@ -57,6 +57,8 @@ const BREADCRUMB_ROUTES = [
   { path: "/ListeFactures", section: "Documents", page: "Liste facture", icon: MdFolderOpen },
   { path: "/ListeBonCommande", section: "Documents", page: "Liste Bon de Commande", icon: MdFolderOpen },
   { path: "/RapportsIntervention", section: "Documents", page: "Rapports d'intervention", icon: MdFolderOpen },
+  { path: "/RapportsBpu", section: "Documents", page: "Rapports BPU", icon: MdFolderOpen },
+  { path: "/CatalogueBpu", section: "Documents", page: "Catalogue BPU", icon: MdFolderOpen },
   { path: "/DevisAvance", section: "Documents", page: "Devis", icon: MdFolderOpen },
   { path: "/CreationDevis", section: "Documents", page: "Création devis", icon: MdFolderOpen },
   { path: "/BonCommandeModif", section: "Documents", page: "Bon de commande", icon: MdFolderOpen },
@@ -75,6 +77,7 @@ const BREADCRUMB_ROUTES = [
   { path: "/mobile-home", section: "Application", page: "Accueil mobile", icon: MdApps },
   { path: "/drive-mobile", section: "Drive", page: "Drive mobile", icon: SiGoogledrive },
   { path: "/rapports-mobile", section: "Documents", page: "Rapports mobile", icon: MdFolderOpen },
+  { path: "/rapports-bpu-mobile", section: "Documents", page: "Rapports BPU", icon: MdFolderOpen },
 ];
 
 const findBreadcrumbRoute = (pathname) =>

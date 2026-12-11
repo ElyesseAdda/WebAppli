@@ -1061,6 +1061,12 @@ def generate_gantt_pdf_drive(request):
         if diagramme.chantier.societe_id:
             societe_nom = diagramme.chantier.societe.nom_societe
 
+    custom_path = (request.query_params.get('custom_path') or '').strip()
+    if custom_path:
+        parametres['custom_path'] = custom_path
+    if (request.query_params.get('custom_path_is_full') or '').lower() in ('1', 'true', 'yes'):
+        parametres['custom_path_is_full'] = True
+
     try:
         succes, message, chemin_s3, conflit = PDFManager().generate_andStore_pdf(
             document_type='gantt',

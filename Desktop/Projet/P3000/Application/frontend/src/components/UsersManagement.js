@@ -52,6 +52,7 @@ import {
 import { Navigate } from "react-router-dom";
 import axios from "../utils/axios";
 import { useAuth, userHasAppAdminAccess } from "../hooks/useAuth";
+import TutoApplicationMobile from "./TutoApplicationMobile";
 
 const TAB_USERS = 0;
 const TAB_EMETTEURS = 1;
@@ -89,11 +90,13 @@ const UsersManagement = () => {
     phone_Number: "",
   });
 
+  const [tutoOuvert, setTutoOuvert] = useState(false);
   const [mobileAccessDialogOpen, setMobileAccessDialogOpen] = useState(false);
   const [mobileAccessUser, setMobileAccessUser] = useState(null);
   const [mobileAccessLoading, setMobileAccessLoading] = useState(false);
   const [mobileAccessData, setMobileAccessData] = useState({
     can_access_rapports: false,
+    can_access_rapports_bpu: false,
     can_access_distributeur: false,
     can_access_drive: false,
   });
@@ -403,6 +406,7 @@ const UsersManagement = () => {
       const response = await axios.get(`/auth/users/${targetUser.id}/mobile-access/`);
       setMobileAccessData(response.data?.mobile_access ?? {
         can_access_rapports: false,
+        can_access_rapports_bpu: false,
         can_access_distributeur: false,
         can_access_drive: false,
       });
@@ -417,7 +421,12 @@ const UsersManagement = () => {
   const closeMobileAccessDialog = () => {
     setMobileAccessDialogOpen(false);
     setMobileAccessUser(null);
-    setMobileAccessData({ can_access_rapports: false, can_access_distributeur: false, can_access_drive: false });
+    setMobileAccessData({
+      can_access_rapports: false,
+      can_access_rapports_bpu: false,
+      can_access_distributeur: false,
+      can_access_drive: false,
+    });
   };
 
   const handleSaveMobileAccess = async () => {
@@ -453,11 +462,6 @@ const UsersManagement = () => {
     fn(row);
   };
 
-  const helpTooltipText =
-    "Comptes : activer ou désactiver, réinitialiser le mot de passe, gérer le rôle administrateur (menu latéral Admin). " +
-    "Les comptes superutilisateur ne sont pas modifiables ici. " +
-    "Sans droit superuser, vous ne gérez que les utilisateurs sans rôle administrateur.";
-
   if (!currentUser) {
     return null;
   }
@@ -476,11 +480,14 @@ const UsersManagement = () => {
             Comptes applicatifs et émetteurs des bons de commande.
           </Typography>
         </Box>
-        <Tooltip title={helpTooltipText} placement="left" arrow enterTouchDelay={0}>
-          <IconButton aria-label="Aide sur cette page" size="small" sx={{ mt: 0.5 }}>
-            <InfoOutlinedIcon />
-          </IconButton>
-        </Tooltip>
+        <IconButton
+          aria-label="Aide sur cette page"
+          size="small"
+          sx={{ mt: 0.5 }}
+          onClick={() => setTutoOuvert(true)}
+        >
+          <InfoOutlinedIcon />
+        </IconButton>
       </Stack>
 
       <Paper elevation={0} variant="outlined" sx={{ borderRadius: 1, overflow: "hidden" }}>
@@ -642,6 +649,7 @@ const UsersManagement = () => {
                             <Tooltip
                               title={[
                                 user.mobile_access.can_access_rapports ? "Rapports" : null,
+                                user.mobile_access.can_access_rapports_bpu ? "Rapports BPU" : null,
                                 user.mobile_access.can_access_distributeur ? "Distributeur" : null,
                                 user.mobile_access.can_access_drive ? "Drive" : null,
                               ].filter(Boolean).join(", ") || "Aucun accès mobile"}
@@ -652,11 +660,13 @@ const UsersManagement = () => {
                                 icon={<PhoneAndroidIcon style={{ fontSize: 12 }} />}
                                 label={[
                                   user.mobile_access.can_access_rapports ? "R" : null,
+                                  user.mobile_access.can_access_rapports_bpu ? "BPU" : null,
                                   user.mobile_access.can_access_distributeur ? "D" : null,
                                   user.mobile_access.can_access_drive ? "Drive" : null,
                                 ].filter(Boolean).join("/") || "—"}
                                 color={
                                   user.mobile_access.can_access_rapports ||
+                                  user.mobile_access.can_access_rapports_bpu ||
                                   user.mobile_access.can_access_distributeur ||
                                   user.mobile_access.can_access_drive
                                     ? "info"
@@ -892,6 +902,8 @@ const UsersManagement = () => {
         )}
       </Menu>
 
+      <TutoApplicationMobile open={tutoOuvert} onClose={() => setTutoOuvert(false)} />
+
       <Dialog open={mobileAccessDialogOpen} onClose={closeMobileAccessDialog} maxWidth="xs" fullWidth>
         <DialogTitle>
           <Stack direction="row" alignItems="center" spacing={1}>
@@ -912,6 +924,7 @@ const UsersManagement = () => {
               <Stack spacing={1}>
                 {[
                   { key: "can_access_rapports", label: "Rapports d'intervention" },
+                  { key: "can_access_rapports_bpu", label: "Rapports BPU" },
                   { key: "can_access_distributeur", label: "Distributeur" },
                   { key: "can_access_drive", label: "Drive" },
                 ].map(({ key, label }) => (
